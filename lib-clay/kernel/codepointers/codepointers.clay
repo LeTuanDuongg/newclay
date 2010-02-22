@@ -29,4 +29,4 @@ overload lesser?(a:CP, b:CP) {
 overload hash(a:CP) = hash(to(Pointer[Int8], a));
 
 [CP | CodePointerType?(CP)]
-nullCP(static CP) = to(CP, null(Int8));
+nullCode(static CP) = to(CP, null(Int8));
