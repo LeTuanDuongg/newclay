@@ -12,9 +12,8 @@ overload constReturn() const x:Int __c__ """abort();""";
 
 symbol main = NewProcedure();
 overload main() {
-    const x = valueReturn();
     const y = refReturn();
     const w = constReturn();
 
-    return x, forward y, forward w;
+    return forward y, forward w;
 }
