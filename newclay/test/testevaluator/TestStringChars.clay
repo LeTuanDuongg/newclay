@@ -1,6 +1,5 @@
 import __primitives__.*;
 
-static Reverse() = ;
-static overload Reverse('x, ...'y) = ...Reverse(...'y), 'x;
+static SomeStringChars('s) = 's[0], 's[3], 's[6];
 
-static Main() = StaticStringFromChars(...Reverse(...StaticStringChars("hello world")));
+static Main() = ...SomeStringChars("hello world");
