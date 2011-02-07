@@ -1,0 +1,14 @@
+nonterminating() { throw 0; }
+
+main() {
+    switch (0)
+    case (1) {
+        return 1;
+    }
+    case (nonterminating()) {
+        return 2;
+    }
+    default {
+        return 3;
+    }
+}

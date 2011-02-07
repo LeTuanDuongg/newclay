@@ -1,8 +1,6 @@
-symbol nonterminating = Procedure();
-overload nonterminating() { throw 0; }
+nonterminating() { throw 0; }
 
-symbol main = Procedure();
-overload main() {
+main() {
     switch (nonterminating())
     case (1) {
         return 1;
