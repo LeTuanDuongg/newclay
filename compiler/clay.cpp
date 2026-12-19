@@ -7,6 +7,8 @@
 #include "parachute.hpp"
 #include <llvm/BinaryFormat/Magic.h>
 #include <llvm/Support/DynamicLibrary.h>
+#include <llvm/Support/Program.h>
+#include <llvm/Support/Signals.h>
 #include <llvm/IR/Verifier.h>
 #include <llvm/Target/TargetMachine.h>
 #include <llvm/Transforms/IPO/Internalize.h>
@@ -161,17 +163,14 @@ static void generateAssembly(llvm::Module *module,
     passes.run(*module);
 }
 
-static string joinCmdArgs(llvm::ArrayRef<const char*>  args) {
+static string joinCmdArgs(llvm::ArrayRef<llvm::StringRef> args) {
     string s;
     llvm::raw_string_ostream ss(s);
-    for (char const * const *arg = args.begin();
+    for (auto arg = args.begin();
          arg != args.end(); ++arg)
     {
         if (arg != args.begin()) {
             ss << " ";
-        }
-        if (*arg == 0 && arg + 1 == args.end()) {
-            continue;
         }
         ss << *arg;
     }
@@ -182,7 +181,7 @@ static string joinCmdArgs(llvm::ArrayRef<const char*>  args) {
 static bool generateBinary(llvm::Module *module,
                            llvm::TargetMachine *targetMachine,
                            llvm::Twine const &outputFilePath,
-                           llvm::sys::Path const &clangPath,
+                           const string &clangPath,
                            bool /*exceptions*/,
                            bool sharedLib,
                            bool debug,
@@ -191,11 +190,11 @@ static bool generateBinary(llvm::Module *module,
 {
     int fd;
     PathString tempObj;
-    if (llvm::error_code ec = llvm::sys::fs::unique_file("clayobj-%%%%%%%%.obj", fd, tempObj)) {
+    if (std::error_code ec = llvm::sys::fs::createUniqueFile("clayobj-%%%%%%%%.obj", fd, tempObj)) {
         llvm::errs() << "error creating temporary object file: " << ec.message() << '\n';
         return false;
     }
-    llvm::sys::RemoveFileOnSignal(llvm::sys::Path(tempObj));
+    llvm::sys::RemoveFileOnSignal(tempObj);
 
     {
         llvm::raw_fd_ostream objOut(fd, /*shouldClose=*/ true);
@@ -205,7 +204,7 @@ static bool generateBinary(llvm::Module *module,
 
     string outputFilePathStr = outputFilePath.str();
 
-    vector<const char *> clangArgs;
+    vector<llvm::StringRef> clangArgs;
     clangArgs.push_back(clangPath.c_str());
 
     switch (llvmDataLayout->getPointerSizeInBits()) {
@@ -244,35 +243,32 @@ static bool generateBinary(llvm::Module *module,
     clangArgs.push_back(tempObj.c_str());
     for (unsigned i = 0; i < arguments.size(); ++i)
         clangArgs.push_back(arguments[i].c_str());
-    clangArgs.push_back(NULL);
 
     if (verbose) {
         llvm::errs() << "executing clang to generate binary:\n";
         llvm::errs() << "    " << joinCmdArgs(clangArgs) << "\n";
     }
 
-    int result = llvm::sys::Program::ExecuteAndWait(clangPath, &clangArgs[0]);
+    int result = llvm::sys::ExecuteAndWait(clangPath, clangArgs);
 
     if (debug && triple.getOS() == llvm::Triple::Darwin) {
-        llvm::sys::Path dsymutilPath = llvm::sys::Program::FindProgramByName("dsymutil");
-        if (dsymutilPath.isValid()) {
+        auto dsymutilPath = llvm::sys::findProgramByName("dsymutil");
+        if (dsymutilPath) {
             string outputDSYMPath = outputFilePathStr;
             outputDSYMPath.append(".dSYM");
 
-            vector<const char *> dsymutilArgs;
-            dsymutilArgs.push_back(dsymutilPath.c_str());
+            vector<llvm::StringRef> dsymutilArgs;
+            dsymutilArgs.push_back(*dsymutilPath);
             dsymutilArgs.push_back("-o");
             dsymutilArgs.push_back(outputDSYMPath.c_str());
             dsymutilArgs.push_back(outputFilePathStr.c_str());
-            dsymutilArgs.push_back(NULL);
 
             if (verbose) {
                 llvm::errs() << "executing dsymutil:";
                 llvm::errs() << "    " << joinCmdArgs(dsymutilArgs) << "\n";
             }
 
-            int dsymResult = llvm::sys::Program::ExecuteAndWait(dsymutilPath,
-                &dsymutilArgs[0]);
+            int dsymResult = llvm::sys::ExecuteAndWait(*dsymutilPath, dsymutilArgs);
 
             if (dsymResult != 0)
                 llvm::errs() << "warning: dsymutil exited with error code " << dsymResult << "\n";
@@ -280,8 +276,7 @@ static bool generateBinary(llvm::Module *module,
             llvm::errs() << "warning: unable to find dsymutil on the path; debug info for executable will not be generated\n";
     }
 
-    bool dontcare;
-    llvm::sys::fs::remove(llvm::StringRef(tempObj), dontcare);
+    llvm::sys::fs::remove(tempObj);
 
     return (result == 0);
 }
@@ -906,7 +901,7 @@ int main2(int argc, char **argv, char const* const* envp) {
         while (*end);
     }
     // Add the relative path from the executable
-    PathString clayExe(llvm::sys::Path::GetMainExecutable(argv[0], (void *)(uintptr_t)&usage).c_str());
+    PathString clayExe(llvm::sys::fs::getMainExecutable(argv[0], (void *)(uintptr_t)&usage).c_str());
     llvm::StringRef clayDir = llvm::sys::path::parent_path(clayExe);
 
     PathString libDirDevelopment(clayDir);
@@ -956,7 +951,7 @@ int main2(int argc, char **argv, char const* const* envp) {
             llvm::errs() << "error: output file '" << outputFile << "' is a directory\n";
             return 1;
         }
-        llvm::sys::RemoveFileOnSignal(llvm::sys::Path(outputFile));
+        llvm::sys::RemoveFileOnSignal(outputFile);
     }
 
     if (generateDeps) {
@@ -976,7 +971,7 @@ int main2(int argc, char **argv, char const* const* envp) {
             llvm::errs() << "error: dependencies output file '" << dependenciesOutputFile << "' is a directory\n";
             return 1;
         }
-        llvm::sys::RemoveFileOnSignal(llvm::sys::Path(dependenciesOutputFile));
+        llvm::sys::RemoveFileOnSignal(dependenciesOutputFile);
     }
 
     HiResTimer loadTimer, compileTimer, optTimer, outputTimer;
@@ -1005,7 +1000,7 @@ int main2(int argc, char **argv, char const* const* envp) {
         compileTimer.stop();
 
         if (generateDeps) {
-            string errorInfo;
+            std::error_code errorInfo;
 
             if (verbose) {
                 llvm::errs() << "generating dependencies into " << dependenciesOutputFile << "\n";
@@ -1013,9 +1008,9 @@ int main2(int argc, char **argv, char const* const* envp) {
 
             llvm::raw_fd_ostream dependenciesOut(dependenciesOutputFile.c_str(),
                                                  errorInfo,
-                                                 llvm::raw_fd_ostream::F_Binary);
-            if (!errorInfo.empty()) {
-                llvm::errs() << "error: " << errorInfo << '\n';
+                                                 llvm::sys::fs::OF_None);
+            if (errorInfo) {
+                llvm::errs() << "error: " << errorInfo.message() << '\n';
                 return 1;
             }
             dependenciesOut << outputFile << ": \\\n";
@@ -1049,12 +1044,12 @@ int main2(int argc, char **argv, char const* const* envp) {
             runInteractive(llvmModule, m);
         }
         else if (emitLLVM || emitAsm || emitObject) {
-            string errorInfo;
+            std::error_code errorInfo;
             llvm::raw_fd_ostream out(outputFile.c_str(),
                                      errorInfo,
-                                     llvm::raw_fd_ostream::F_Binary);
-            if (!errorInfo.empty()) {
-                llvm::errs() << "error: " << errorInfo << '\n';
+                                     llvm::sys::fs::OF_None);
+            if (errorInfo) {
+                llvm::errs() << "error: " << errorInfo.message() << '\n';
                 return 1;
             }
             outputTimer.start();
@@ -1066,8 +1061,8 @@ int main2(int argc, char **argv, char const* const* envp) {
         }
         else {
             bool result;
-            llvm::sys::Path clangPath = llvm::sys::Program::FindProgramByName("clang");
-            if (!clangPath.isValid()) {
+            auto clangPath = llvm::sys::findProgramByName("clang");
+            if (!clangPath) {
                 llvm::errs() << "error: unable to find clang on the path\n";
                 return 1;
             }
@@ -1097,7 +1092,7 @@ int main2(int argc, char **argv, char const* const* envp) {
             copy(librariesArgs.begin(), librariesArgs.end(), back_inserter(arguments));
 
             outputTimer.start();
-            result = generateBinary(llvmModule, targetMachine, outputFile, clangPath,
+            result = generateBinary(llvmModule, targetMachine, outputFile, *clangPath,
                                     exceptions, sharedLib, debug, arguments, verbose);
             outputTimer.stop();
             if (!result)

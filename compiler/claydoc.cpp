@@ -144,7 +144,7 @@ int main(int argc, char **argv)
             llvm::StringRef stemR = llvm::sys::path::stem(it->path());
             fqn.append(string(stemR.begin(), stemR.end()));
 
-            std::string fileName = it->path().str();
+            std::string fileName = it->path();
             llvm::errs() << "parsing " << fileName << "\n";
 
             docParseModule(fileName, state, fqn);
