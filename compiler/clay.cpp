@@ -5,6 +5,8 @@
 #include "loader.hpp"
 #include "invoketables.hpp"
 #include "parachute.hpp"
+#include <llvm/BinaryFormat/Magic.h>
+#include <llvm/Support/DynamicLibrary.h>
 #include <llvm/IR/Verifier.h>
 #include <llvm/Target/TargetMachine.h>
 #include <llvm/Transforms/IPO/Internalize.h>
@@ -34,61 +36,50 @@ using namespace std;
 
 static bool linkLibraries(llvm::Module *module, llvm::ArrayRef<string>  libSearchPaths, llvm::ArrayRef<string>  libs)
 {
-    if (libs.empty())
-        return true;
-    llvm::Linker linker("clay", llvmModule, llvm::Linker::Verbose);
-    linker.addSystemPaths();
-    linker.addPaths(libSearchPaths);
-    for (size_t i = 0; i < libs.size(); ++i){
-        string lib = libs[i];
-        llvmModule->addLibrary(lib);
-        //as in cling/lib/Interpreter/Interpreter.cpp
-        bool isNative = true;
-        if (linker.LinkInLibrary(lib, isNative)) {
-            // that didn't work, try bitcode:
-            llvm::sys::Path FilePath(lib);
-            std::string Magic;
-            if (!FilePath.getMagicNumber(Magic, 64)) {
-                // filename doesn't exist...
-                linker.releaseModule();
-                return false;
-            }
-            if (llvm::sys::IdentifyFileType(Magic.c_str(), 64)
-                == llvm::sys::Bitcode_FileType) {
-                // We are promised a bitcode file, complain if it fails
-                linker.setFlags(0);
-                if (linker.LinkInFile(llvm::sys::Path(lib), isNative)) {
-                    linker.releaseModule();
-                    return false;
+    llvm::Linker linker(*module);
+    const auto &triple = module->getTargetTriple();
+    for (const string &lib : libs) {
+        string shared = triple.isOSWindows() ? lib + ".dll" :
+            "lib" + lib + (triple.isOSDarwin() ? ".dylib" : ".so");
+        string path;
+        for (const string &dir : libSearchPaths) {
+            for (const string &name : {shared, "lib" + lib + ".bc", lib}) {
+                PathString candidate(dir);
+                llvm::sys::path::append(candidate, name);
+                if (llvm::sys::fs::exists(candidate)) {
+                    path = candidate.str().str();
+                    break;
                 }
-            } else {
-                // Nothing the linker can handle
-                linker.releaseModule();
-                return false;
             }
-        } else if (isNative) {
-            // native shared library, load it!
-            llvm::sys::Path SoFile = linker.FindLib(lib);
-            if (SoFile.isEmpty())
-            {
-                llvm::errs() << "Couldn't find shared library " << lib << "\n";
-                linker.releaseModule();
-                return false;
-            }
-            std::string errMsg;
-            bool hasError = llvm::sys::DynamicLibrary
-                            ::LoadLibraryPermanently(SoFile.str().c_str(), &errMsg);
-            if (hasError) {
-                if (hasError) {
-                    llvm::errs() << "Couldn't load shared library " << lib << "\n" << errMsg.c_str();
-                    linker.releaseModule();
-                    return false;
-                }
+            if (!path.empty())
+                break;
+        }
+        if (path.empty())
+            path = llvm::sys::fs::exists(lib) ? lib : shared;
 
+        llvm::file_magic magic;
+        if (!llvm::identify_magic(path, magic) && magic == llvm::file_magic::bitcode) {
+            auto buffer = llvm::MemoryBuffer::getFile(path);
+            if (!buffer) {
+                llvm::errs() << path << ": " << buffer.getError().message() << "\n";
+                return false;
+            }
+            auto bitcode = llvm::parseBitcodeFile((*buffer)->getMemBufferRef(),
+                                                  module->getContext());
+            if (!bitcode) {
+                llvm::errs() << path << ": " << llvm::toString(bitcode.takeError()) << "\n";
+                return false;
+            }
+            if (linker.linkInModule(std::move(*bitcode)))
+                return false;
+        } else {
+            string errMsg;
+            if (llvm::sys::DynamicLibrary::LoadLibraryPermanently(path.c_str(), &errMsg)) {
+                llvm::errs() << "Couldn't load shared library " << lib << ": " << errMsg << "\n";
+                return false;
             }
         }
     }
-    linker.releaseModule();
     return true;
 }
 
