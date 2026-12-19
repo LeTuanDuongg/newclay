@@ -2771,11 +2771,8 @@ void codegenLLVMBody(InvokeEntry* entry, llvm::StringRef callableName)
     out << body;
 
     llvm::SMDiagnostic err;
-    llvm::MemoryBuffer *buf =
-        llvm::MemoryBuffer::getMemBuffer(llvm::StringRef(out.str()));
-
-    if(!llvm::ParseAssembly(buf, llvmModule, err,
-                llvmContext())) {
+    auto buf = llvm::MemoryBuffer::getMemBufferCopy(out.str());
+    if (llvm::parseAssemblyInto(buf->getMemBufferRef(), llvmModule, NULL, err)) {
         llvm::errs() << out.str();
         err.print("\n", llvm::errs());
         llvm::errs() << "\n";
@@ -2852,7 +2849,7 @@ string getCodeName(InvokeEntry* entry)
 
     sout << " clay";
 
-    return sout.str();
+    return sout.str().str();
 }
 
 
@@ -4423,11 +4420,8 @@ static void codegenTopLevelLLVMRecursive(ModulePtr m)
     code = stripEnclosingBraces(code);
 
     llvm::SMDiagnostic err;
-    llvm::MemoryBuffer *buf =
-        llvm::MemoryBuffer::getMemBuffer(llvm::StringRef(code));
-
-    if (!llvm::ParseAssembly(buf, llvmModule, err,
-                             llvmContext())) {
+    auto buf = llvm::MemoryBuffer::getMemBufferCopy(code);
+    if (llvm::parseAssemblyInto(buf->getMemBufferRef(), llvmModule, NULL, err)) {
         err.print("\n", llvm::errs());
         llvm::errs() << "\n";
         error("llvm assembly parse error");
