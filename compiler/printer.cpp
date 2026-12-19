@@ -541,7 +541,7 @@ static void print(llvm::raw_ostream &out, const Object *x) {
     }
     case DOTTED_NAME : {
         const DottedName *y = (const DottedName *)x;
-        out << "DottedName(" << y->parts << ")";
+        out << "DottedName(" << llvm::ArrayRef<IdentifierPtr>(y->parts) << ")";
         break;
     }
 
@@ -799,7 +799,7 @@ static void print(llvm::raw_ostream &out, const Object *x) {
 
     case MULTI_PVALUE : {
         const MultiPValue *y = (const MultiPValue *)x;
-        out << "MultiPValue(" << y->values << ")";
+        out << "MultiPValue(" << llvm::ArrayRef<PVData>(y->values) << ")";
         break;
     }
 
