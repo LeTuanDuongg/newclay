@@ -10,4 +10,4 @@ clienterr = client.communicate()[1]
 print("-- server stderr")
 print(servererr, end="")
 print("-- client stderr")
-print(clienterr, end="")
+print(clienterr, end="" if clienterr.endswith("\n") else "\n")
