@@ -2178,7 +2178,9 @@ struct Module : public ANode {
     vector<TopLevelItemPtr> topLevelItems;
 
     llvm::StringMap<ObjectPtr> globals;
-    llvm::StringMap<ObjectPtr> publicGlobals;
+    vector<IdentifierPtr> publicNames;
+    size_t publicNameCount = 0;
+    void addPublicName(IdentifierPtr name);
     
     llvm::StringMap<ModuleLookup> importedModuleNames;
 

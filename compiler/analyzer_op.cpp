@@ -856,13 +856,9 @@ MultiPValuePtr analyzePrimOp(PrimOpPtr x, MultiPValuePtr args)
 
         MultiPValuePtr result = new MultiPValue();
 
-        for (llvm::StringMap<ObjectPtr>::const_iterator i = m->publicGlobals.begin(),
-                end = m->publicGlobals.end();
-            i != end;
-            ++i)
-        {
-            result->add(staticPValue(Identifier::get(i->getKey())));
-        }
+        for (auto &name : m->publicNames)
+            if (name != NULL)
+                result->add(staticPValue(Identifier::get(name->str)));
         return result;
     }
 

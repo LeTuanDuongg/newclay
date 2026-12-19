@@ -929,7 +929,7 @@ static string toPrimStr(llvm::StringRef s) {
 static void addPrim(ModulePtr m, llvm::StringRef name, ObjectPtr x) {
     m->globals[name] = x;
     m->allSymbols[name].insert(x);
-    m->publicGlobals[name] = x;
+    m->addPublicName(Identifier::get(name));
     m->publicSymbols[name].insert(x);
 }
 

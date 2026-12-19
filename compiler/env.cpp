@@ -16,6 +16,34 @@ typedef llvm::StringMap<ObjectPtr>::iterator MapIter;
 // addGlobal
 //
 
+// ModuleMemberNames exposes LLVM 3.2 StringMap iteration order. Preserve
+// its bucket order independently of the host LLVM's string hash.
+void Module::addPublicName(IdentifierPtr name)
+{
+    if (publicNames.empty())
+        publicNames.resize(16);
+    unsigned hash = 0;
+    for (unsigned char c : name->str)
+        hash = 33 * hash + c;
+    size_t mask = publicNames.size() - 1;
+    size_t slot = hash & mask;
+    for (size_t step = 1; publicNames[slot] != NULL; ++step) {
+        if (publicNames[slot]->str == name->str)
+            return;
+        slot = (slot + step) & mask;
+    }
+    publicNames[slot] = name;
+    if (++publicNameCount * 4 > publicNames.size() * 3) {
+        vector<IdentifierPtr> old;
+        old.swap(publicNames);
+        publicNames.resize(old.size() * 2);
+        publicNameCount = 0;
+        for (auto &entry : old)
+            if (entry != NULL)
+                addPublicName(entry);
+    }
+}
+
 void addGlobal(ModulePtr module,
                IdentifierPtr name,
                Visibility visibility,
@@ -27,7 +55,7 @@ void addGlobal(ModulePtr module,
     module->globals[name->str] = value;
     module->allSymbols[name->str].insert(value);
     if (visibility == PUBLIC) {
-        module->publicGlobals[name->str] = value;
+        module->addPublicName(name);
         module->publicSymbols[name->str].insert(value);
     }
 }
