@@ -1476,6 +1476,8 @@ struct IntrinsicAnalyzer {
 
     string outError;
     llvm::SmallVector<llvm::Type*, 4> ArgTys;
+    unsigned resultArg = ~0u;
+    size_t resultInput = size_t(-1);
 
     IntrinsicAnalyzer(llvm::Intrinsic::ID ID,
                       llvm::ArrayRef<llvm::Type*> inputTypes)
@@ -1500,7 +1502,6 @@ struct IntrinsicAnalyzer {
             skipReturnType(Infos);
             return;
         case IITDescriptor::Pointer:
-            skipReturnType(Infos);
             return;
         case IITDescriptor::Struct: {
             for (unsigned i = 0, e = D.Struct_NumElements; i != e; ++i)
@@ -1508,8 +1509,8 @@ struct IntrinsicAnalyzer {
             return;
         }
         case IITDescriptor::Argument: return;
-        case IITDescriptor::ExtendVecArgument: return;
-        case IITDescriptor::TruncVecArgument: return;
+        case IITDescriptor::ExtendArgument: return;
+        case IITDescriptor::TruncArgument: return;
         }
         llvm_unreachable("unhandled");
     }
@@ -1539,11 +1540,7 @@ struct IntrinsicAnalyzer {
             }
             return;
         case IITDescriptor::MMX:
-            if (!Ty->isX86_MMXTy()) {
-                errors << "intrinsic argument " << (ai+1)
-                       << " must match LLVM MMX type, but got ";
-                Ty->print(errors);
-            }
+            errors << "LLVM no longer supports the x86 MMX type";
             return;
         case IITDescriptor::Metadata:
             if (!Ty->isMetadataTy()) {
@@ -1580,7 +1577,8 @@ struct IntrinsicAnalyzer {
                 errors << "intrinsic argument " << (ai+1)
                        << " must be of an LLVM vector type, but got ";
                 Ty->print(errors);
-            } else if (VT->getNumElements() != D.Vector_Width) {
+                return;
+            } else if (VT->getElementCount() != D.Vector_Width) {
                 errors << "intrinsic argument " << (ai+1)
                        << " must be of an LLVM vector type with "
                        << D.Vector_Width
@@ -1603,7 +1601,6 @@ struct IntrinsicAnalyzer {
                        << " address space, but got ";
                 Ty->print(errors);
             }
-            VerifyIntrinsicType(PT->getElementType(), Infos, errors, ai);
             return;
         }
 
@@ -1644,6 +1641,8 @@ struct IntrinsicAnalyzer {
             // Otherwise, if this is the first instance of an argument, record it and
             // verify the "Any" kind.
             assert(D.getArgumentNumber() == ArgTys.size() && "Table consistency error");
+            if (D.getArgumentNumber() == resultArg && Ty == inputTypes[ai])
+                resultInput = ai;
             ArgTys.push_back(Ty);
 
             switch (D.getArgumentKind()) {
@@ -1678,7 +1677,7 @@ struct IntrinsicAnalyzer {
             }
             llvm_unreachable("all argument kinds not covered");
 
-        case IITDescriptor::ExtendVecArgument:
+        case IITDescriptor::ExtendArgument:
             // This may only be used when referring to a previous vector argument.
             if (D.getArgumentNumber() >= ArgTys.size() ||
                 !isa<llvm::VectorType>(ArgTys[D.getArgumentNumber()]) ||
@@ -1692,7 +1691,7 @@ struct IntrinsicAnalyzer {
             }
             return;
 
-        case IITDescriptor::TruncVecArgument:
+        case IITDescriptor::TruncArgument:
             // This may only be used when referring to a previous vector argument.
             if (D.getArgumentNumber() >= ArgTys.size() ||
                 !isa<llvm::VectorType>(ArgTys[D.getArgumentNumber()]) ||
@@ -1718,6 +1717,10 @@ struct IntrinsicAnalyzer {
         getIntrinsicInfoTableEntries(ID, Table);
         ArrayRef<Intrinsic::IITDescriptor> TableRef = Table;
 
+        // Opaque LLVM pointers carry no pointee type. Preserve the Clay
+        // input type only when the result descriptor ties it to that input.
+        if (TableRef.front().Kind == Intrinsic::IITDescriptor::Argument)
+            resultArg = TableRef.front().getArgumentNumber();
         skipReturnType(TableRef);
 
         for (unsigned i = 0, e = inputTypes.size(); i != e; ++i) {
@@ -1754,13 +1757,7 @@ static TypePtr intrinsicOutputType(llvm::Type *ty)
         return float32Type;
     else if (ty == llvm::Type::getDoubleTy(ty->getContext()))
         return float64Type;
-    else if (llvm::PointerType *pointerTy = llvm::dyn_cast<llvm::PointerType>(ty)) {
-        TypePtr baseType = intrinsicOutputType(pointerTy->getPointerElementType());
-        if (baseType != NULL)
-            return pointerType(baseType);
-        else
-            return NULL;
-    } else if (llvm::VectorType *vectorTy = llvm::dyn_cast<llvm::VectorType>(ty)) {
+    else if (auto *vectorTy = llvm::dyn_cast<llvm::FixedVectorType>(ty)) {
         TypePtr baseType = intrinsicOutputType(vectorTy->getElementType());
         if (baseType != NULL)
             return vecType(baseType, vectorTy->getNumElements());
@@ -1770,7 +1767,7 @@ static TypePtr intrinsicOutputType(llvm::Type *ty)
         return NULL;
 }
 
-static MultiPValuePtr intrinsicOutputTypes(llvm::Function *instance)
+static MultiPValuePtr intrinsicOutputTypes(llvm::Function *instance, TypePtr matchedType)
 {
 
     MultiPValuePtr ret = new MultiPValue();
@@ -1779,7 +1776,9 @@ static MultiPValuePtr intrinsicOutputTypes(llvm::Function *instance)
     if (ty->isVoidTy())
         return ret;
 
-    TypePtr outType = intrinsicOutputType(ty);
+    if (ty->isPointerTy() && matchedType == NULL)
+        error("cannot infer the Clay pointee type of an opaque LLVM intrinsic result");
+    TypePtr outType = ty->isPointerTy() ? matchedType : intrinsicOutputType(ty);
     if (outType == NULL) {
         std::string errorBuf;
         llvm::raw_string_ostream errors(errorBuf);
@@ -1833,7 +1832,10 @@ static MultiPValuePtr analyzeIntrinsic(IntrinsicSymbol *intrin, MultiPValue *arg
             instance.function = llvm::Intrinsic::getDeclaration(llvmModule,
                                                                 intrin->id,
                                                                 ia.ArgTys);
-            instance.outputTypes = intrinsicOutputTypes(instance.function);
+            TypePtr matchedType;
+            if (ia.resultInput < argsKey.size())
+                matchedType = argsKey[ia.resultInput];
+            instance.outputTypes = intrinsicOutputTypes(instance.function, matchedType);
             return instance.outputTypes;
         } else {
             instance.function = NULL;
