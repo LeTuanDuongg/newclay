@@ -1648,23 +1648,14 @@ void codegenExternalProcedure(ExternalProcedurePtr x, bool codegenBody)
             unsigned line, column;
             Location argLocation = arg->location;
             llvm::DIFile *file = getDebugLineCol(argLocation, line, column);
-            llvm::DIVariable debugVar = llvmDIBuilder->createLocalVariable(
-                llvm::dwarf::DW_TAG_arg_variable, // tag
-                x->getDebugInfo(), // scope
-                arg->name->str, // name
-                file, // file
-                line, // line
-                llvmTypeDebugInfo(arg->type2), // type
-                true, // alwaysPreserve
-                0, // flags
-                unsigned(i)+1 // argNo
-                );
+            auto *debugVar = llvmDIBuilder->createParameterVariable(
+                x->getDebugInfo(), arg->name->str, unsigned(i)+1, file, line,
+                llvmTypeDebugInfo(arg->type2), true);
             llvm::Value *argValue = cvalue->llValue;
             llvmDIBuilder->insertDeclare(
                 argValue,
                 debugVar,
-                initBlock)
-                ->setDebugLoc(ctx.initBuilder->getCurrentDebugLocation());
+                llvmDIBuilder->createExpression(), ctx.initBuilder->getCurrentDebugLocation(), initBlock);
         }
     }
 
@@ -3014,24 +3005,13 @@ void codegenCodeBody(InvokeEntry* entry)
             Location argLocation = entry->origCode->formalArgs[i]->location;
             llvm::DIFile *file = getDebugLineCol(argLocation, line, column);
             llvm::DebugLoc debugLoc = makeDebugLoc(line, column, entry->getDebugInfo());
-            llvm::DIVariable debugVar = llvmDIBuilder->createLocalVariable(
-                llvm::dwarf::DW_TAG_arg_variable, // tag
-                entry->getDebugInfo(), // scope
-                entry->fixedArgNames[i]->str, // name
-                file, // file
-                line, // line
-                llvmDIBuilder->createReferenceType(
-                    llvm::dwarf::DW_TAG_reference_type,
-                    llvmTypeDebugInfo(entry->fixedArgTypes[i])), // type
-                true, // alwaysPreserve
-                0, // flags
-                argNo
-                );
+            auto *debugVar = llvmDIBuilder->createParameterVariable(
+                entry->getDebugInfo(), entry->fixedArgNames[i]->str, argNo, file, line,
+                llvmDIBuilder->createReferenceType(llvm::dwarf::DW_TAG_reference_type, llvmTypeDebugInfo(entry->fixedArgTypes[i])), true);
             llvmDIBuilder->insertDeclare(
                 llArgValue,
                 debugVar,
-                initBlock)
-                ->setDebugLoc(debugLoc);
+                llvmDIBuilder->createExpression(), debugLoc, initBlock);
             llvm::Value *debugAlloca =
                 ctx.initBuilder->CreateAlloca(llArgValue->getType());
             ctx.initBuilder->CreateStore(llArgValue, debugAlloca);
@@ -3056,24 +3036,13 @@ void codegenCodeBody(InvokeEntry* entry)
 
             if (llvmDIBuilder != NULL) {
                 llvm::DebugLoc debugLoc = makeDebugLoc(line, column, entry->getDebugInfo());
-                llvm::DIVariable debugVar = llvmDIBuilder->createLocalVariable(
-                    llvm::dwarf::DW_TAG_arg_variable, // tag
-                    entry->getDebugInfo(), // scope
-                    sout.str(), // name
-                    file, // file
-                    line, // line
-                    llvmDIBuilder->createReferenceType(
-                        llvm::dwarf::DW_TAG_reference_type,
-                        llvmTypeDebugInfo(entry->varArgTypes[j])), // type
-                    true, // alwaysPreserve
-                    0, // flags
-                    argNo
-                    );
+                auto *debugVar = llvmDIBuilder->createParameterVariable(
+                    entry->getDebugInfo(), sout.str(), argNo, file, line,
+                    llvmDIBuilder->createReferenceType(llvm::dwarf::DW_TAG_reference_type, llvmTypeDebugInfo(entry->varArgTypes[j])), true);
                 llvmDIBuilder->insertDeclare(
                     llArgValue,
                     debugVar,
-                    initBlock)
-                    ->setDebugLoc(debugLoc);
+                    llvmDIBuilder->createExpression(), debugLoc, initBlock);
                 llvm::Value *debugAlloca =
                     ctx.initBuilder->CreateAlloca(llArgValue->getType());
                 ctx.initBuilder->CreateStore(llArgValue, debugAlloca);
@@ -3090,24 +3059,13 @@ void codegenCodeBody(InvokeEntry* entry)
                 Location argLocation = entry->origCode->formalArgs[i]->location;
                 llvm::DIFile *file = getDebugLineCol(argLocation, line, column);
                 llvm::DebugLoc debugLoc = makeDebugLoc(line, column, entry->getDebugInfo());
-                llvm::DIVariable debugVar = llvmDIBuilder->createLocalVariable(
-                    llvm::dwarf::DW_TAG_arg_variable, // tag
-                    entry->getDebugInfo(), // scope
-                    entry->fixedArgNames[i]->str, // name
-                    file, // file
-                    line, // line
-                    llvmDIBuilder->createReferenceType(
-                        llvm::dwarf::DW_TAG_reference_type,
-                        llvmTypeDebugInfo(entry->fixedArgTypes[i])), // type
-                    true, // alwaysPreserve
-                    0, // flags
-                    argNo
-                    );
+                auto *debugVar = llvmDIBuilder->createParameterVariable(
+                    entry->getDebugInfo(), entry->fixedArgNames[i]->str, argNo, file, line,
+                    llvmDIBuilder->createReferenceType(llvm::dwarf::DW_TAG_reference_type, llvmTypeDebugInfo(entry->fixedArgTypes[i])), true);
                 llvmDIBuilder->insertDeclare(
                     llArgValue,
                     debugVar,
-                    initBlock)
-                    ->setDebugLoc(debugLoc);
+                    llvmDIBuilder->createExpression(), debugLoc, initBlock);
                 llvm::Value *debugAlloca =
                     ctx.initBuilder->CreateAlloca(llArgValue->getType());
                 ctx.initBuilder->CreateStore(llArgValue, debugAlloca);
@@ -3150,24 +3108,13 @@ void codegenCodeBody(InvokeEntry* entry)
                 Location argLocation = rspec->location;
                 llvm::DIFile *file = getDebugLineCol(argLocation, line, column);
                 llvm::DebugLoc debugLoc = makeDebugLoc(line, column, entry->getDebugInfo());
-                llvm::DIVariable debugVar = llvmDIBuilder->createLocalVariable(
-                    llvm::dwarf::DW_TAG_return_variable, // tag
-                    entry->getDebugInfo(), // scope
-                    rspec->name->str, // name
-                    file, // file
-                    line, // line
-                    llvmDIBuilder->createReferenceType(
-                        llvm::dwarf::DW_TAG_reference_type,
-                        llvmTypeDebugInfo(returns[i].type)), // type
-                    true, // alwaysPreserve
-                    0, // flags
-                    argNo
-                    );
+                auto *debugVar = llvmDIBuilder->createAutoVariable(
+                    entry->getDebugInfo(), rspec->name->str, file, line,
+                    llvmDIBuilder->createReferenceType(llvm::dwarf::DW_TAG_reference_type, llvmTypeDebugInfo(returns[i].type)), true);
                 llvmDIBuilder->insertDeclare(
                     returns[i].value->llValue,
                     debugVar,
-                    initBlock)
-                    ->setDebugLoc(debugLoc);
+                    llvmDIBuilder->createExpression(), debugLoc, initBlock);
                 //llvm::Value *debugAlloca =
                 //    ctx.initBuilder->CreateAlloca(llArgValue->getType());
                 //ctx.initBuilder->CreateStore(llArgValue, debugAlloca);
@@ -4128,7 +4075,7 @@ EnvPtr codegenBinding(BindingPtr x, EnvPtr env, CodegenContext* ctx)
     llvm::DIFile *file = NULL;
     if (llvmDIBuilder != NULL) {
         DebugLocationContext loc(x->location, ctx);
-        getDebugLineCol(x->location, line, column);
+        file = getDebugLineCol(x->location, line, column);
     }
     switch(x->bindingKind){
     case VAR : {
@@ -4146,22 +4093,13 @@ EnvPtr codegenBinding(BindingPtr x, EnvPtr env, CodegenContext* ctx)
             mcv->add(cv);
             if (llvmDIBuilder != NULL) {
                 llvm::DILexicalBlock *debugBlock = ctx->getDebugScope();
-                llvm::DIVariable debugVar = llvmDIBuilder->createLocalVariable(
-                    llvm::dwarf::DW_TAG_auto_variable, // tag
-                    debugBlock, // scope
-                    getBindingVariableName(x, i), // name
-                    file, // file
-                    line, // line
-                    llvmTypeDebugInfo(cv->type), // type
-                    true, // alwaysPreserve
-                    0, // flags
-                    0 // argNo
-                    );
+                auto *debugVar = llvmDIBuilder->createAutoVariable(
+                    debugBlock, getBindingVariableName(x, i), file, line,
+                    llvmTypeDebugInfo(cv->type), true);
                 llvmDIBuilder->insertDeclare(
                     cv->llValue,
                     debugVar,
-                    ctx->builder->GetInsertBlock())
-                    ->setDebugLoc(ctx->builder->getCurrentDebugLocation());
+                    llvmDIBuilder->createExpression(), ctx->builder->getCurrentDebugLocation(), ctx->builder->GetInsertBlock());
             }
         }
         size_t tempMarker = markTemps(ctx);
@@ -4215,24 +4153,13 @@ EnvPtr codegenBinding(BindingPtr x, EnvPtr env, CodegenContext* ctx)
             mcv->add(cvRef);
             if (llvmDIBuilder != NULL) {
                 llvm::DILexicalBlock *debugBlock = ctx->getDebugScope();
-                llvm::DIVariable debugVar = llvmDIBuilder->createLocalVariable(
-                    llvm::dwarf::DW_TAG_auto_variable, // tag
-                    debugBlock, // scope
-                    getBindingVariableName(x, i), // name
-                    file, // file
-                    line, // line
-                    llvmDIBuilder->createReferenceType(
-                        llvm::dwarf::DW_TAG_reference_type,
-                        llvmTypeDebugInfo(pv.type)), // type
-                    true, // alwaysPreserve
-                    0, // flags
-                    0 // argNo
-                    );
+                auto *debugVar = llvmDIBuilder->createAutoVariable(
+                    debugBlock, getBindingVariableName(x, i), file, line,
+                    llvmDIBuilder->createReferenceType(llvm::dwarf::DW_TAG_reference_type, llvmTypeDebugInfo(pv.type)), true);
                 llvmDIBuilder->insertDeclare(
                     cvRef->llValue,
                     debugVar,
-                    ctx->builder->GetInsertBlock())
-                    ->setDebugLoc(ctx->builder->getCurrentDebugLocation());
+                    llvmDIBuilder->createExpression(), ctx->builder->getCurrentDebugLocation(), ctx->builder->GetInsertBlock());
             }
         }
         size_t tempMarker = markTemps(ctx);
@@ -4288,27 +4215,14 @@ EnvPtr codegenBinding(BindingPtr x, EnvPtr env, CodegenContext* ctx)
             mcv->add(cv);
             if (llvmDIBuilder != NULL) {
                 llvm::DILexicalBlock *debugBlock = ctx->getDebugScope();
-                llvm::DIType debugType = llvmTypeDebugInfo(pv.type);
-                llvm::DIVariable debugVar = llvmDIBuilder->createLocalVariable(
-                    llvm::dwarf::DW_TAG_auto_variable, // tag
-                    debugBlock, // scope
-                    getBindingVariableName(x, i), // name
-                    file, // file
-                    line, // line
-                    pv.isRValue
-                        ? debugType
-                        : llvmDIBuilder->createReferenceType(
-                            llvm::dwarf::DW_TAG_reference_type,
-                            debugType), // type
-                    true, // alwaysPreserve
-                    0, // flags
-                    0 // argNo
-                    );
+                llvm::DIType *debugType = llvmTypeDebugInfo(pv.type);
+                auto *debugVar = llvmDIBuilder->createAutoVariable(
+                    debugBlock, getBindingVariableName(x, i), file, line,
+                    pv.isRValue ? debugType : llvmDIBuilder->createReferenceType(llvm::dwarf::DW_TAG_reference_type, debugType), true);
                 llvmDIBuilder->insertDeclare(
                     cv->llValue,
                     debugVar,
-                    ctx->builder->GetInsertBlock())
-                    ->setDebugLoc(ctx->builder->getCurrentDebugLocation());
+                    llvmDIBuilder->createExpression(), ctx->builder->getCurrentDebugLocation(), ctx->builder->GetInsertBlock());
             }
         }
         size_t tempMarker = markTemps(ctx);
