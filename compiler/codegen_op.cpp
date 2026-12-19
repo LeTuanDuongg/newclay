@@ -180,7 +180,7 @@ static llvm::Value *numericValue(MultiCValuePtr args,
         }
         type = cv->type;
     }
-    return ctx->builder->CreateLoad(cv->llValue);
+    return ctx->builder->CreateLoad(llvmType(cv->type), cv->llValue);
 }
 
 static llvm::Value *floatValue(MultiCValuePtr args,
@@ -202,7 +202,7 @@ static llvm::Value *floatValue(MultiCValuePtr args,
         }
         type = (FloatType*)cv->type.ptr();
     }
-    return ctx->builder->CreateLoad(cv->llValue);
+    return ctx->builder->CreateLoad(llvmType(cv->type), cv->llValue);
 }
 
 static llvm::Value *integerOrPointerLikeValue(MultiCValuePtr args,
@@ -227,7 +227,7 @@ static llvm::Value *integerOrPointerLikeValue(MultiCValuePtr args,
         }
         type = cv->type;
     }
-    return ctx->builder->CreateLoad(cv->llValue);
+    return ctx->builder->CreateLoad(llvmType(cv->type), cv->llValue);
 }
 
 static void checkIntegerValue(MultiCValuePtr args,
@@ -254,7 +254,7 @@ static llvm::Value *integerValue(MultiCValuePtr args,
 {
     checkIntegerValue(args, index, type, ctx);
     CValuePtr cv = args->values[index];
-    return ctx->builder->CreateLoad(cv->llValue);
+    return ctx->builder->CreateLoad(llvmType(cv->type), cv->llValue);
 }
 
 static llvm::Value *pointerValue(MultiCValuePtr args,
@@ -273,7 +273,7 @@ static llvm::Value *pointerValue(MultiCValuePtr args,
         type = (PointerType *)cv->type.ptr();
         llvmType(type->pointeeType); // force the pointee type to be refined
     }
-    return ctx->builder->CreateLoad(cv->llValue);
+    return ctx->builder->CreateLoad(llvmType(cv->type), cv->llValue);
 }
 
 static llvm::Value *pointerLikeValue(MultiCValuePtr args,
@@ -293,7 +293,7 @@ static llvm::Value *pointerLikeValue(MultiCValuePtr args,
                               cv->type);
         type = cv->type;
     }
-    return ctx->builder->CreateLoad(cv->llValue);
+    return ctx->builder->CreateLoad(llvmType(cv->type), cv->llValue);
 }
 
 static llvm::Value* cCodePointerValue(MultiCValuePtr args,
@@ -379,7 +379,7 @@ static llvm::Value *enumValue(MultiCValuePtr args,
             argumentTypeError(index, "enum type", cv->type);
         type = (EnumType *)cv->type.ptr();
     }
-    return ctx->builder->CreateLoad(cv->llValue);
+    return ctx->builder->CreateLoad(llvmType(cv->type), cv->llValue);
 }
 
 llvm::AtomicOrdering atomicOrderValue(MultiCValuePtr args, unsigned index)
@@ -645,7 +645,7 @@ static void codegenCallCCodePointer(CValuePtr x,
                              CodegenContext* ctx,
                              MultiCValuePtr out)
 {
-    llvm::Value *llCallable = ctx->builder->CreateLoad(x->llValue);
+    llvm::Value *llCallable = ctx->builder->CreateLoad(llvmType(x->type), x->llValue);
     assert(x->type->typeKind == CCODE_POINTER_TYPE);
     CCodePointerType *t = (CCodePointerType *)x->type.ptr();
     codegenCallCCode(t, llCallable, args, ctx, out);
@@ -782,7 +782,7 @@ void codegenPrimOp(PrimOpPtr x,
             argumentTypeError(0, "primitive type", cv0->type);
         if (cv0->type != cv1->type)
             argumentTypeError(1, cv0->type, cv1->type);
-        llvm::Value *v = ctx->builder->CreateLoad(cv1->llValue);
+        llvm::Value *v = ctx->builder->CreateLoad(llvmType(cv1->type), cv1->llValue);
         ctx->builder->CreateStore(v, cv0->llValue);
         assert(out->size() == 0);
         break;
@@ -794,7 +794,7 @@ void codegenPrimOp(PrimOpPtr x,
         if (cv->type != boolType)
             argumentTypeError(0, boolType, cv->type);
         assert(out->size() == 1);
-        llvm::Value *v = ctx->builder->CreateLoad(cv->llValue);
+        llvm::Value *v = ctx->builder->CreateLoad(llvmType(cv->type), cv->llValue);
         llvm::Value *zero = llvm::ConstantInt::get(llvmType(boolType), 0);
         llvm::Value *flag = ctx->builder->CreateICmpEQ(v, zero);
         CValuePtr out0 = out->values[0];
@@ -2102,7 +2102,7 @@ void codegenPrimOp(PrimOpPtr x,
         PointerTypePtr ptrT;
         llvm::Value *ptr = pointerValue(args, 2, ptrT, ctx);
         TypePtr argT = args->values[3]->type;
-        llvm::Value *arg = ctx->builder->CreateLoad(args->values[3]->llValue);
+        llvm::Value *arg = ctx->builder->CreateLoad(llvmType(args->values[3]->type), args->values[3]->llValue);
 
         if (ptrT->pointeeType != argT)
             argumentTypeError(3, ptrT->pointeeType, argT);
@@ -2140,7 +2140,7 @@ void codegenPrimOp(PrimOpPtr x,
         PointerTypePtr ptrT;
         llvm::Value *ptr = pointerValue(args, 1, ptrT, ctx);
         TypePtr argT = args->values[2]->type;
-        llvm::Value *arg = ctx->builder->CreateLoad(args->values[2]->llValue);
+        llvm::Value *arg = ctx->builder->CreateLoad(llvmType(args->values[2]->type), args->values[2]->llValue);
 
         if (ptrT->pointeeType != argT)
             argumentTypeError(2, ptrT->pointeeType, argT);
@@ -2159,9 +2159,9 @@ void codegenPrimOp(PrimOpPtr x,
         PointerTypePtr ptrT;
         llvm::Value *ptr = pointerValue(args, 1, ptrT, ctx);
         TypePtr oldvT = args->values[2]->type;
-        llvm::Value *oldv = ctx->builder->CreateLoad(args->values[2]->llValue);
+        llvm::Value *oldv = ctx->builder->CreateLoad(llvmType(args->values[2]->type), args->values[2]->llValue);
         TypePtr newvT = args->values[3]->type;
-        llvm::Value *newv = ctx->builder->CreateLoad(args->values[3]->llValue);
+        llvm::Value *newv = ctx->builder->CreateLoad(llvmType(args->values[3]->type), args->values[3]->llValue);
 
         if (ptrT->pointeeType != oldvT)
             argumentTypeError(2, ptrT->pointeeType, oldvT);
@@ -2185,7 +2185,7 @@ void codegenPrimOp(PrimOpPtr x,
 
         assert(ctx->exceptionValue != NULL);
 
-        llvm::Value *expv = ctx->builder->CreateLoad(ctx->exceptionValue);
+        llvm::Value *expv = ctx->builder->CreateLoad(exceptionReturnType(), ctx->exceptionValue);
         ctx->builder->CreateStore(expv, out0->llValue);
         break;
     }
@@ -2364,7 +2364,7 @@ void codegenPrimOp(PrimOpPtr x,
         ensureArity(args, 2);
         if (!isPrimitiveType(args->values[0]->type))
             argumentTypeError(0, "primitive type", args->values[0]->type);
-        llvm::Value *expectee = ctx->builder->CreateLoad(args->values[0]->llValue);
+        llvm::Value *expectee = ctx->builder->CreateLoad(llvmType(args->values[0]->type), args->values[0]->llValue);
         ObjectPtr expectedValue = unwrapStaticType(args->values[1]->type);
         if (expectedValue == NULL
             || expectedValue->objKind != VALUE_HOLDER

@@ -280,7 +280,7 @@ static CValuePtr derefValue(CValuePtr cvPtr, CodegenContext* ctx)
 {
     assert(cvPtr->type->typeKind == POINTER_TYPE);
     PointerType *pt = (PointerType *)cvPtr->type.ptr();
-    llvm::Value *ptrValue = ctx->builder->CreateLoad(cvPtr->llValue);
+    llvm::Value *ptrValue = ctx->builder->CreateLoad(llvmType(cvPtr->type), cvPtr->llValue);
     return new CValue(pt->pointeeType, ptrValue);
 }
 
@@ -357,7 +357,7 @@ void codegenValueCopy(CValuePtr dest, CValuePtr src, CodegenContext* ctx)
         && (!isPrimitiveAggregateTooLarge(dest->type)))
     {
         if (dest->type->typeKind != STATIC_TYPE) {
-            llvm::Value *v = ctx->builder->CreateLoad(src->llValue);
+            llvm::Value *v = ctx->builder->CreateLoad(llvmType(src->type), src->llValue);
             ctx->builder->CreateStore(v, dest->llValue);
         }
         return;
@@ -375,7 +375,7 @@ void codegenValueMove(CValuePtr dest, CValuePtr src, CodegenContext* ctx)
         && (!isPrimitiveAggregateTooLarge(dest->type)))
     {
         if (dest->type->typeKind != STATIC_TYPE) {
-            llvm::Value *v = ctx->builder->CreateLoad(src->llValue);
+            llvm::Value *v = ctx->builder->CreateLoad(llvmType(src->type), src->llValue);
             ctx->builder->CreateStore(v, dest->llValue);
         }
         return;
@@ -410,7 +410,7 @@ static void codegenValueAssign(
         && (!isPrimitiveAggregateTooLarge(dest->type)))
     {
         if (dest->type->typeKind != STATIC_TYPE) {
-            llvm::Value *v = ctx->builder->CreateLoad(src->llValue);
+            llvm::Value *v = ctx->builder->CreateLoad(llvmType(src->type), src->llValue);
             ctx->builder->CreateStore(v, dest->llValue);
         }
         return;
@@ -430,7 +430,7 @@ llvm::Value *codegenToBoolFlag(CValuePtr a, CodegenContext* ctx)
 {
     if (a->type != boolType)
         typeError(boolType, a->type);
-    llvm::Value *flag = ctx->builder->CreateLoad(a->llValue);
+    llvm::Value *flag = ctx->builder->CreateLoad(llvmType(a->type), a->llValue);
     assert(flag->getType() == llvmIntType(1));
     return flag;
 }
@@ -2093,7 +2093,7 @@ static void codegenIntrinsic(IntrinsicSymbol *intrin, MultiCValue *args,
             ValueHolder *vh = (ValueHolder*)staticType->obj.ptr();
             value = valueHolderToLLVMConstant(vh, ctx);
         } else {
-            value = ctx->builder->CreateLoad((*i)->llValue);
+            value = ctx->builder->CreateLoad(llvmType((*i)->type), (*i)->llValue);
         }
         assert(funTy->getParamType(unsigned(funArgs.size())) == value->getType());
         funArgs.push_back(value);
@@ -2220,7 +2220,7 @@ llvm::Value *codegenDispatchTag(CValuePtr cv, CodegenContext* ctx)
                      new MultiCValue(cv),
                      ctx,
                      new MultiCValue(ctag));
-    return ctx->builder->CreateLoad(ctag->llValue);
+    return ctx->builder->CreateLoad(llvmType(ctag->type), ctag->llValue);
 }
 
 CValuePtr codegenDispatchIndex(CValuePtr cv, PVData const &pvOut, unsigned tag, CodegenContext* ctx)
@@ -2446,7 +2446,7 @@ bool codegenShortcut(ObjectPtr callable,
             assert(out->size() == 1);
             CValuePtr out0 = out->values[0];
             assert(out0->type == t);
-            llvm::Value *v = ctx->builder->CreateLoad(cv->llValue);
+            llvm::Value *v = ctx->builder->CreateLoad(llvmType(cv->type), cv->llValue);
             ctx->builder->CreateStore(v, out0->llValue);
             return true;
         }
@@ -2481,7 +2481,7 @@ void codegenCallPointer(CValuePtr x,
     assert(x->type->typeKind == CODE_POINTER_TYPE);
     CodePointerType *t = (CodePointerType *)x->type.ptr();
     ensureArity(args, t->argTypes.size());
-    llvm::Value *llCallable = ctx->builder->CreateLoad(x->llValue);
+    llvm::Value *llCallable = ctx->builder->CreateLoad(llvmType(x->type), x->llValue);
     vector<llvm::Value *> llArgs;
     for (unsigned i = 0; i < args->size(); ++i) {
         CValuePtr cv = args->values[i];
@@ -3240,7 +3240,7 @@ void codegenCodeBody(InvokeEntry* entry)
 
     ctx.builder->SetInsertPoint(exceptionBlock);
     assert(ctx.exceptionValue != NULL);
-    llvm::Value *llExcept = ctx.builder->CreateLoad(ctx.exceptionValue);
+    llvm::Value *llExcept = ctx.builder->CreateLoad(exceptionReturnType(), ctx.exceptionValue);
     ctx.builder->CreateRet(llExcept);
 }
 

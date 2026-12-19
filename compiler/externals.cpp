@@ -153,11 +153,11 @@ void ExternalFunction::returnStatement(ArgInfo info,
             CValuePtr retVal = returns[0].value;
             llvm::Value *bitcast = ctx->builder->CreateBitCast(retVal->llValue,
                 llvm::PointerType::getUnqual(bitcastType));
-            llvm::Value *v = ctx->builder->CreateLoad(bitcast);
+            llvm::Value *v = ctx->builder->CreateLoad(bitcastType, bitcast);
             ctx->builder->CreateRet(v);
         } else {
             CValuePtr retVal = returns[0].value;
-            llvm::Value *v = ctx->builder->CreateLoad(retVal->llValue);
+            llvm::Value *v = ctx->builder->CreateLoad(llvmType(retVal->type), retVal->llValue);
             ctx->builder->CreateRet(v);
         }
     }
@@ -189,10 +189,10 @@ void ExternalFunction::loadArgument(ArgInfo info,
         if (bitcastType != NULL) {
             llvm::Value *llArg = ctx->builder->CreateBitCast(cv->llValue,
                 llvm::PointerType::getUnqual(bitcastType));
-            llvm::Value *llv = ctx->builder->CreateLoad(llArg);
+            llvm::Value *llv = ctx->builder->CreateLoad(bitcastType, llArg);
             llArgs.push_back(llv);
         } else {
-            llvm::Value *llv = ctx->builder->CreateLoad(cv->llValue);
+            llvm::Value *llv = ctx->builder->CreateLoad(llvmType(cv->type), cv->llValue);
             if (varArg) {
                 llv = promoteCVarArg(conv, info.type, llv, ctx);
             }
