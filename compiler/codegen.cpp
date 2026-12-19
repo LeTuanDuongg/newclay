@@ -1,3 +1,4 @@
+#include <optional>
 #include "clay.hpp"
 #include "evaluator.hpp"
 #include "codegen.hpp"
@@ -27,6 +28,7 @@ namespace clay {
 
 llvm::Module *llvmModule = NULL;
 llvm::DIBuilder *llvmDIBuilder = NULL;
+static bool useSoftFloat = false;
 llvm::ExecutionEngine *llvmEngine;
 const llvm::DataLayout *llvmDataLayout;
 
@@ -4683,6 +4685,10 @@ void codegenEntryPoints(ModulePtr module, bool importedExternals)
 
     finalizeCtorsDtors();
 
+    if (useSoftFloat) {
+        for (auto &function : *llvmModule)
+            function.addFnAttr("use-soft-float", "true");
+    }
     if (llvmDIBuilder != NULL)
         llvmDIBuilder->finalize();
 
@@ -4712,15 +4718,15 @@ llvm::TargetMachine *initLLVM(llvm::StringRef targetTriple,
     llvm::InitializeAllAsmParsers();
 
     llvmModule = new llvm::Module(name, llvmContext());
-    llvmModule->setTargetTriple(targetTriple);
+    llvmModule->setTargetTriple(llvm::Triple(targetTriple));
     if (debug) {
         llvm::SmallString<260> absFileName(name);
         llvm::sys::fs::make_absolute(absFileName);
         llvmDIBuilder = new llvm::DIBuilder(*llvmModule);
         llvmDIBuilder->createCompileUnit(
             llvm::dwarf::DW_LANG_C_plus_plus, //DW_LANG_user_CLAY,
-            llvm::sys::path::filename(absFileName),
-            llvm::sys::path::parent_path(absFileName),
+            llvmDIBuilder->createFile(llvm::sys::path::filename(absFileName),
+                                      llvm::sys::path::parent_path(absFileName)),
             "clay compiler " CLAY_COMPILER_VERSION,
             optLevel > 0,
             flags,
@@ -4734,37 +4740,33 @@ llvm::TargetMachine *initLLVM(llvm::StringRef targetTriple,
         llvm::errs() << "error: unable to find target: " << err << '\n';
         return NULL;
     }
-    llvm::Reloc::Model reloc = relocPic
-        ? llvm::Reloc::PIC_
-        : llvm::Reloc::Default;
-    llvm::CodeModel::Model codeModel = llvm::CodeModel::Default;
+    std::optional<llvm::Reloc::Model> reloc;
+    if (relocPic)
+        reloc = llvm::Reloc::PIC_;
 
-    llvm::CodeGenOpt::Level level;
+    llvm::CodeGenOptLevel level;
     switch (optLevel) {
-    case 0 : level = llvm::CodeGenOpt::None; break;
-    case 1 : level = llvm::CodeGenOpt::Less; break;
-    case 2 : level = llvm::CodeGenOpt::Default; break;
-    default : level = llvm::CodeGenOpt::Aggressive; break;
+    case 0 : level = llvm::CodeGenOptLevel::None; break;
+    case 1 : level = llvm::CodeGenOptLevel::Less; break;
+    case 2 : level = llvm::CodeGenOptLevel::Default; break;
+    default : level = llvm::CodeGenOptLevel::Aggressive; break;
     }
 
     llvm::TargetOptions opts;
     if (optLevel < 2 || debug)
-        opts.NoFramePointerElim = 1;
+        llvmModule->setFramePointer(llvm::FramePointerKind::All);
+    useSoftFloat = softFloat;
     if (softFloat) {
-        opts.UseSoftFloat = 1;
         opts.FloatABIType = llvm::FloatABI::Soft;
     }
 
     llvm::TargetMachine *targetMachine = target->createTargetMachine(
-        targetTriple, targetCPU, targetFeatures,
-        opts, reloc, codeModel, level);
+        llvmModule->getTargetTriple(), targetCPU, targetFeatures,
+        opts, reloc, std::nullopt, level);
 
     if (targetMachine != NULL) {
-        llvmDataLayout = targetMachine->getDataLayout();
-        if (llvmDataLayout == NULL) {
-            return NULL;
-        }
-        llvmModule->setDataLayout(llvmDataLayout->getStringRepresentation());
+        llvmModule->setDataLayout(targetMachine->createDataLayout());
+        llvmDataLayout = &llvmModule->getDataLayout();
     }
 
     return targetMachine;
