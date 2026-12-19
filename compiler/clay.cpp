@@ -869,6 +869,9 @@ int main2(int argc, char **argv, char const* const* envp) {
 
     std::string moduleName = clayScript.empty() ? clayFile : "-e";
 
+    // Linux toolchains commonly link executables as PIE by default.
+    if (llvmTriple.isOSLinux() && !emitLLVM && !emitAsm && !emitObject && !run && !repl)
+        genPIC = true;
     llvm::TargetMachine *targetMachine = initLLVM(targetTriple,
         targetCPU, targetFeatures, softFloat, moduleName, "",
         (sharedLib || genPIC), debug, optLevel);
