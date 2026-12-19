@@ -2076,7 +2076,17 @@ static void codegenIntrinsic(IntrinsicSymbol *intrin, MultiCValue *args,
         funArgs.push_back(value);
     }
     
-    llvm::Value *retValue = ctx->builder->CreateCall(instance.function, funArgs);
+    llvm::Value *retValue;
+    if (intrin->name->str == "x86_sse2_sqrt_sd") {
+        // SQRTSD only operates on the low lane and preserves the high lane.
+        auto *low = ctx->builder->CreateExtractElement(funArgs[0], uint64_t(0));
+        auto *sqrtFn = llvm::Intrinsic::getOrInsertDeclaration(
+            llvmModule, llvm::Intrinsic::sqrt, {low->getType()});
+        retValue = ctx->builder->CreateInsertElement(
+            funArgs[0], ctx->builder->CreateCall(sqrtFn, {low}), uint64_t(0));
+    } else {
+        retValue = ctx->builder->CreateCall(instance.function, funArgs);
+    }
     if (retValue->getType()->isVoidTy()) {
         assert(out->size() == 0);
     } else {

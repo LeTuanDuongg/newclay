@@ -1825,6 +1825,11 @@ static MultiPValuePtr analyzeIntrinsic(IntrinsicSymbol *intrin, MultiPValue *arg
             }
             inputTypes.push_back(llvmType(type));
         }
+        if (intrin->id == llvm::Intrinsic::sqrt &&
+            (intrin->name->str == "x86_sse2_sqrt_sd" || intrin->name->str == "x86_sse2_sqrt_pd")) {
+            if (argsKey.size() != 1 || argsKey[0] != vecType(float64Type, 2))
+                error("SSE2 square root requires one Vec[Float64, 2] argument");
+        }
         IntrinsicAnalyzer ia(intrin->id, inputTypes);
         ia.run();
         IntrinsicInstance &instance = intrin->instances[argsKey];
