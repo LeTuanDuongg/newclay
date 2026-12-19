@@ -61,6 +61,8 @@ int parachute(int (*mainfn)(int, char **, char const* const*),
 
 // Signal parachute
 
+#include <llvm/Support/Signals.h>
+
 #include <signal.h>
 
 namespace clay {
@@ -71,6 +73,7 @@ static void emergencyCompileContext(int sig) {
     int oldThreatLevel = __sync_fetch_and_add(&threatLevel, 1);
     if (oldThreatLevel == 0) {
         fprintf(stderr, "signal %d!\n", sig);
+        llvm::sys::PrintStackTrace(llvm::errs(), 18);
         displayCompileContext();
     } else {
         fprintf(stderr, "signal %d displaying compile context!\n", sig);

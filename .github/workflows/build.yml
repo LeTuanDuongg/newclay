@@ -29,14 +29,8 @@ jobs:
         run: cmake -B build -G Ninja -DCMAKE_CXX_STANDARD=17
       - name: Build
         run: cmake --build build
-      - name: Trace compiler crashes
-        run: |
-          for test in llvm/intrinsics llvm/intrinsics/sse/1 interfaces; do
-            echo "Trace $test"
-            (cd test/lib-clay/$test && gdb -batch -ex run -ex 'bt 18' --args "$GITHUB_WORKSPACE/build/compiler/clay" -I"$PWD" -o "$RUNNER_TEMP/repro" -Dtest.minimal main.clay) || true
-          done
       - name: Run original tests
-        run: cmake --build build --target test
+        run: LLVM_SYMBOLIZER_PATH="$(llvm-config --bindir)/llvm-symbolizer" cmake --build build --target test
       - name: Show test failures
         if: failure()
         run: if [ -f build/testlog.txt ]; then cat build/testlog.txt; fi
