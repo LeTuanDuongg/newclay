@@ -14,12 +14,13 @@ jobs:
     env:
       CC: clang
       CXX: clang++
+      CXXFLAGS: -g
     steps:
       - uses: actions/checkout@v4
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build clang llvm-dev libclang-dev python3
+          sudo apt-get install -y cmake ninja-build clang llvm-dev libclang-dev python3 gdb
       - name: Show tool versions
         run: |
           llvm-config --version
@@ -29,8 +30,14 @@ jobs:
         run: cmake -B build -G Ninja -DCMAKE_CXX_STANDARD=17
       - name: Build
         run: cmake --build build
+      - name: Trace compiler crashes
+        run: |
+          for test in llvm/intrinsics llvm/intrinsics/sse/1 interfaces; do
+            echo "Trace $test"
+            (cd test/lib-clay/$test && gdb -batch -ex run -ex 'bt 14' -ex 'info registers rdi rsi rdx' -ex 'frame 1' -ex 'info locals' --args "$GITHUB_WORKSPACE/build/compiler/clay" -I"$PWD" -o "$RUNNER_TEMP/repro" -Dtest.minimal main.clay)
+          done
       - name: Run original tests
-        run: LLVM_SYMBOLIZER_PATH="$(llvm-config --bindir)/llvm-symbolizer" cmake --build build --target test
+        run: cmake --build build --target test
       - name: Show test failures
         if: failure()
         run: if [ -f build/testlog.txt ]; then cat build/testlog.txt; fi
