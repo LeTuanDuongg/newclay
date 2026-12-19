@@ -1,4 +1,4 @@
-# Clay mới
+# Clay revive
 
 Our continuation of jckarter/clay for modern Linux, C++17 and LLVM.
 
