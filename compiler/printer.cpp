@@ -178,13 +178,13 @@ static llvm::raw_ostream &writeFloat(llvm::raw_ostream &out, clay_cldouble x) {
 template <class T>
 llvm::raw_ostream &operator<<(llvm::raw_ostream &out, const vector<T> &v)
 {
-    return out << llvm::makeArrayRef(v);
+    return out << llvm::ArrayRef<T>(v);
 }
 
 template <class T>
 llvm::raw_ostream &operator<<(llvm::raw_ostream &out, const llvm::SmallVector<T, 3> &v)
 {
-    return out << llvm::makeArrayRef(v);
+    return out << llvm::ArrayRef<T>(v);
 }
 
 llvm::raw_ostream &operator<<(llvm::raw_ostream &out, PVData const &pv)
@@ -541,7 +541,7 @@ static void print(llvm::raw_ostream &out, const Object *x) {
     }
     case DOTTED_NAME : {
         const DottedName *y = (const DottedName *)x;
-        out << "DottedName(" << llvm::makeArrayRef(y->parts) << ")";
+        out << "DottedName(" << y->parts << ")";
         break;
     }
 
@@ -799,7 +799,7 @@ static void print(llvm::raw_ostream &out, const Object *x) {
 
     case MULTI_PVALUE : {
         const MultiPValue *y = (const MultiPValue *)x;
-        out << "MultiPValue(" << llvm::makeArrayRef(y->values) << ")";
+        out << "MultiPValue(" << y->values << ")";
         break;
     }
 
