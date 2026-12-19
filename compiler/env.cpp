@@ -127,7 +127,7 @@ static void getIntrinsicSymbols(ModulePtr module)
     }
     // LLVM folded the old SSE2 square roots into overloaded llvm.sqrt.
     for (const char *name : {"x86_sse2_sqrt_sd", "x86_sse2_sqrt_pd"}) {
-        IntrinsicPtr symbol = new IntrinsicSymbol(module.ptr(), Identifier::get(name),
+        ObjectPtr symbol = new IntrinsicSymbol(module.ptr(), Identifier::get(name),
                                                    llvm::Intrinsic::sqrt);
         module->publicSymbols[name].insert(symbol);
         module->allSymbols[name].insert(symbol);
