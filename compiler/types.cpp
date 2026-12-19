@@ -1716,7 +1716,7 @@ string typeName(TypePtr type)
     llvm::SmallString<128> buf;
     llvm::raw_svector_ostream os(buf);
     typePrint(os, type);
-    return os.str();
+    return os.str().str();
 }
 
 }

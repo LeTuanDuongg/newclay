@@ -24,7 +24,7 @@ void displayCounts() {
     vector<pair<int, string> > counts;
     llvm::StringMap<int>::iterator cmi = countsMap.begin();
     while (cmi != countsMap.end()) {
-        counts.push_back(make_pair(cmi->getValue(), cmi->getKey()));
+        counts.push_back(make_pair(cmi->getValue(), cmi->getKey().str()));
         ++cmi;
     }
     sort(counts.begin(), counts.end());
