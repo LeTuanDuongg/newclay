@@ -1477,6 +1477,7 @@ struct IntrinsicAnalyzer {
     string outError;
     llvm::SmallVector<llvm::Type*, 4> ArgTys;
     unsigned resultArg = ~0u;
+    llvm::Intrinsic::IITDescriptor::ArgKind resultKind = llvm::Intrinsic::IITDescriptor::AK_Any;
     size_t resultInput = size_t(-1);
 
     IntrinsicAnalyzer(llvm::Intrinsic::ID ID,
@@ -1622,7 +1623,7 @@ struct IntrinsicAnalyzer {
             return;
         }
 
-        case IITDescriptor::Argument:
+        case IITDescriptor::Argument: {
             // Two cases here - If this is the second occurrence of an argument, verify
             // that the later instance matches the previous instance.
             if (D.getArgumentNumber() < ArgTys.size()) {
@@ -1645,7 +1646,14 @@ struct IntrinsicAnalyzer {
                 resultInput = ai;
             ArgTys.push_back(Ty);
 
-            switch (D.getArgumentKind()) {
+            // LLVM describes ctlz, sqrt, etc. with the constraint on the
+            // result and a matching argument supplying the concrete type.
+            auto kind = D.getArgumentKind();
+            if (kind == IITDescriptor::AK_MatchType && D.getArgumentNumber() == resultArg)
+                kind = resultKind;
+            switch (kind) {
+            case IITDescriptor::AK_Any:
+                return;
             case IITDescriptor::AK_AnyInteger:
                 if (!Ty->isIntOrIntVectorTy()) {
                     errors << "intrinsic argument " << (ai+1)
@@ -1675,7 +1683,9 @@ struct IntrinsicAnalyzer {
                 }
                 return;
             }
-            llvm_unreachable("all argument kinds not covered");
+            errors << "unsupported intrinsic argument constraint";
+            return;
+        }
 
         case IITDescriptor::ExtendArgument:
             // This may only be used when referring to a previous vector argument.
@@ -1719,8 +1729,10 @@ struct IntrinsicAnalyzer {
 
         // Opaque LLVM pointers carry no pointee type. Preserve the Clay
         // input type only when the result descriptor ties it to that input.
-        if (TableRef.front().Kind == Intrinsic::IITDescriptor::Argument)
+        if (TableRef.front().Kind == Intrinsic::IITDescriptor::Argument) {
             resultArg = TableRef.front().getArgumentNumber();
+            resultKind = TableRef.front().getArgumentKind();
+        }
         skipReturnType(TableRef);
 
         for (unsigned i = 0, e = inputTypes.size(); i != e; ++i) {
