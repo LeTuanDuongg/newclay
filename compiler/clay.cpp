@@ -210,8 +210,10 @@ static bool runModule(llvm::Module *module,
     if (!linkLibraries(module, libSearchPaths, libs)) {
         return false;
     }
-    llvm::EngineBuilder eb(llvmModule);
+    llvm::EngineBuilder eb{std::unique_ptr<llvm::Module>(llvmModule)};
     llvm::ExecutionEngine *engine = eb.create();
+    if (!engine)
+        return false;
     llvm::Function *mainFunc = module->getFunction("main");
     if (!mainFunc) {
         llvm::errs() << "no main function to -run\n";

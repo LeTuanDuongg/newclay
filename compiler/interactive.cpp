@@ -299,11 +299,10 @@ namespace clay {
         llvm::errs() << ":globals to list globals\n";
         llvm::errs() << "In multi-line mode empty line to exit\n";
 
-        llvm::EngineBuilder eb(llvmModule);
-        llvm::TargetOptions targetOptions;
-        targetOptions.JITExceptionHandling = true;
-        eb.setTargetOptions(targetOptions);
+        llvm::EngineBuilder eb{std::unique_ptr<llvm::Module>(llvmModule)};
         engine = eb.create();
+        if (!engine)
+            error("unable to initialize the LLVM execution engine");
         engine->runStaticConstructorsDestructors(false);
 
         setAddTokens(&addTokens);
