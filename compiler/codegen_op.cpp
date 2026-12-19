@@ -2209,13 +2209,13 @@ void codegenPrimOp(PrimOpPtr x,
         if (typeSize(it.ptr()) < pointerSize)
             count = ctx->builder->CreateZExt(count, sizeType);
 
-        unsigned alignment = unsigned(std::min(
+        llvm::Align alignment(std::min(
             typeAlignment(topt->pointeeType), typeAlignment(frompt->pointeeType)));
 
         if (x->primOpCode == PRIM_memcpy)
-            ctx->builder->CreateMemCpy(toptr, fromptr, count, alignment);
+            ctx->builder->CreateMemCpy(toptr, alignment, fromptr, alignment, count);
         else
-            ctx->builder->CreateMemMove(toptr, fromptr, count, alignment);
+            ctx->builder->CreateMemMove(toptr, alignment, fromptr, alignment, count);
 
         break;
     }
