@@ -3,7 +3,7 @@ Clay 0.2-WIP
 
 Clay is a programming language designed for Generic Programming.
 
-Visit http://claylabs.com/clay for more information.
+
 
 This is a work-in-progress branch. Documentation may be out of date, and
 source code compatibility may break at any time. The latest release branch
