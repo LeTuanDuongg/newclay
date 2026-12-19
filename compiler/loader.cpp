@@ -264,9 +264,9 @@ static SourcePtr loadFile(llvm::StringRef fileName, vector<string> *sourceFiles)
     if (llvmDIBuilder != NULL) {
         PathString absFileName(fileName);
         llvm::sys::fs::make_absolute(absFileName);
-        src->debugInfo = (llvm::MDNode*)llvmDIBuilder->createFile(
+        src->debugInfo.reset(llvmDIBuilder->createFile(
             llvm::sys::path::filename(absFileName),
-            llvm::sys::path::parent_path(absFileName));
+            llvm::sys::path::parent_path(absFileName)));
     }
     return src;
 }
@@ -446,9 +446,9 @@ ModulePtr loadProgramSource(llvm::StringRef name, llvm::StringRef source, bool v
     SourcePtr mainSource = new Source(name,
         llvm::MemoryBuffer::getMemBufferCopy(source));
     if (llvmDIBuilder != NULL) {
-        mainSource->debugInfo = (llvm::MDNode*)llvmDIBuilder->createFile(
+        mainSource->debugInfo.reset(llvmDIBuilder->createFile(
             "-e",
-            "");
+            ""));
     }
 
     globalMainModule = parse("", mainSource);
@@ -782,15 +782,8 @@ static void initModule(ModulePtr m, llvm::ArrayRef<string>  importChain) {
     }
 
     if (llvmDIBuilder != NULL) {
-        llvm::DIFile *file = m->location.ok()
-            ? m->location.source->getDebugInfo()
-            : nullptr;
-        m->debugInfo = (llvm::MDNode*)llvmDIBuilder->createNameSpace(
-            llvm::DICompileUnit(llvmDIBuilder->getCU()), // scope
-            m->moduleName, // name
-            file, // file
-            1 // line
-            );
+        m->debugInfo.reset(llvmDIBuilder->createNameSpace(
+            *llvmModule->debug_compile_units().begin(), m->moduleName, false));
     }
 }
 
