@@ -1591,9 +1591,9 @@ void codegenExternalProcedure(ExternalProcedurePtr x, bool codegenBody)
                 file, // file
                 line, // line
                 typeDebugInfo, line, llvm::DINode::FlagZero,
-                x->body ? llvm::DISubprogram::SPFlagDefinition : llvm::DISubprogram::SPFlagZero);
+                !!x->body ? llvm::DISubprogram::SPFlagDefinition : llvm::DISubprogram::SPFlagZero);
             x->debugInfo.reset(subprogram);
-            if (x->body)
+            if (!!x->body)
                 x->llvmFunc->setSubprogram(subprogram);
         }
     }
