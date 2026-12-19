@@ -1364,8 +1364,7 @@ void codegenPrimOp(PrimOpPtr x,
             v1 = ctx->builder->CreateZExt(v1, llvmType(cSizeTType));
         vector<llvm::Value *> indices;
         indices.push_back(v1);
-        llvm::Value *result = ctx->builder->CreateGEP(v0,
-                                                    llvm::makeArrayRef(indices));
+        llvm::Value *result = ctx->builder->CreateGEP(llvmType(t->pointeeType), v0, indices);
         assert(out->size() == 1);
         CValuePtr out0 = out->values[0];
         assert(out0->type == t.ptr());
@@ -1604,7 +1603,7 @@ void codegenPrimOp(PrimOpPtr x,
         indices.push_back(llvm::ConstantInt::get(llvmIntType(32), 0));
         indices.push_back(iv);
         llvm::Value *ptr =
-            ctx->builder->CreateGEP(av, llvm::makeArrayRef(indices));
+            ctx->builder->CreateGEP(llvmType(at), av, indices);
         assert(out->size() == 1);
         CValuePtr out0 = out->values[0];
         assert(out0->type == pointerType(at->elementType));
@@ -1620,7 +1619,7 @@ void codegenPrimOp(PrimOpPtr x,
         for (unsigned i = 0; i < at->size; ++i) {
             CValuePtr outi = out->values[i];
             assert(outi->type == pointerType(at->elementType));
-            llvm::Value *ptr = ctx->builder->CreateConstGEP2_32(varray, 0, i);
+            llvm::Value *ptr = ctx->builder->CreateConstGEP2_32(llvmType(at), varray, 0, i);
             ctx->builder->CreateStore(ptr, outi->llValue);
         }
         break;
@@ -1648,7 +1647,7 @@ void codegenPrimOp(PrimOpPtr x,
         if (i >= tt->elementTypes.size())
             argumentIndexRangeError(1, "tuple element index",
                                     i, tt->elementTypes.size());
-        llvm::Value *ptr = ctx->builder->CreateConstGEP2_32(vtuple, 0, unsigned(i));
+        llvm::Value *ptr = ctx->builder->CreateConstGEP2_32(llvmType(tt), vtuple, 0, unsigned(i));
         assert(out->size() == 1);
         CValuePtr out0 = out->values[0];
         assert(out0->type == pointerType(tt->elementTypes[i]));
@@ -1664,7 +1663,7 @@ void codegenPrimOp(PrimOpPtr x,
         for (unsigned i = 0; i < tt->elementTypes.size(); ++i) {
             CValuePtr outi = out->values[i];
             assert(outi->type == pointerType(tt->elementTypes[i]));
-            llvm::Value *ptr = ctx->builder->CreateConstGEP2_32(vtuple, 0, i);
+            llvm::Value *ptr = ctx->builder->CreateConstGEP2_32(llvmType(tt), vtuple, 0, i);
             ctx->builder->CreateStore(ptr, outi->llValue);
         }
         break;
@@ -1751,19 +1750,19 @@ void codegenPrimOp(PrimOpPtr x,
                 for (unsigned j = 0; j < rt->varFieldSize(); ++j) {
                     CValuePtr outi = out->values[j];
                     assert(outi->type == pointerType(fieldTypes[i+j]));
-                    llvm::Value *ptr = ctx->builder->CreateConstGEP2_32(vrec, 0, unsigned(i)+j);
+                    llvm::Value *ptr = ctx->builder->CreateConstGEP2_32(llvmType(rt), vrec, 0, unsigned(i)+j);
                     ctx->builder->CreateStore(ptr, outi->llValue);
                 }
             } else {
                 unsigned k = unsigned(i+rt->varFieldSize()-1);
-                llvm::Value *ptr = ctx->builder->CreateConstGEP2_32(vrec, 0, k);
+                llvm::Value *ptr = ctx->builder->CreateConstGEP2_32(llvmType(rt), vrec, 0, k);
                 assert(out->size() == 1);
                 CValuePtr out0 = out->values[0];
                 assert(out0->type == pointerType(fieldTypes[k]));
                 ctx->builder->CreateStore(ptr, out0->llValue);
             }
         } else {
-            llvm::Value *ptr = ctx->builder->CreateConstGEP2_32(vrec, 0, unsigned(i));
+            llvm::Value *ptr = ctx->builder->CreateConstGEP2_32(llvmType(rt), vrec, 0, unsigned(i));
             assert(out->size() == 1);
             CValuePtr out0 = out->values[0];
             assert(out0->type == pointerType(fieldTypes[i]));
@@ -1795,19 +1794,19 @@ void codegenPrimOp(PrimOpPtr x,
                 for (unsigned j = 0; j < rt->varFieldSize(); ++j) {
                     CValuePtr outi = out->values[j];
                     assert(outi->type == pointerType(fieldTypes[i+j]));
-                    llvm::Value *ptr = ctx->builder->CreateConstGEP2_32(vrec, 0, i+j);
+                    llvm::Value *ptr = ctx->builder->CreateConstGEP2_32(llvmType(rt), vrec, 0, i+j);
                     ctx->builder->CreateStore(ptr, outi->llValue);
                 }
             } else {
                 unsigned k = i+unsigned(rt->varFieldSize())-1;
-                llvm::Value *ptr = ctx->builder->CreateConstGEP2_32(vrec, 0, k);
+                llvm::Value *ptr = ctx->builder->CreateConstGEP2_32(llvmType(rt), vrec, 0, k);
                 assert(out->size() == 1);
                 CValuePtr out0 = out->values[0];
                 assert(out0->type == pointerType(fieldTypes[k]));
                 ctx->builder->CreateStore(ptr, out0->llValue);
             }
         } else {
-            llvm::Value *ptr = ctx->builder->CreateConstGEP2_32(vrec, 0, i);
+            llvm::Value *ptr = ctx->builder->CreateConstGEP2_32(llvmType(rt), vrec, 0, i);
             assert(out->size() == 1);
             CValuePtr out0 = out->values[0];
             assert(out0->type == pointerType(fieldTypes[i]));
@@ -1825,7 +1824,7 @@ void codegenPrimOp(PrimOpPtr x,
         for (unsigned i = 0; i < fieldTypes.size(); ++i) {
             CValuePtr outi = out->values[i];
             assert(outi->type == pointerType(fieldTypes[i]));
-            llvm::Value *ptr = ctx->builder->CreateConstGEP2_32(vrec, 0, i);
+            llvm::Value *ptr = ctx->builder->CreateConstGEP2_32(llvmType(rt), vrec, 0, i);
             ctx->builder->CreateStore(ptr, outi->llValue);
         }
         break;
@@ -1843,7 +1842,7 @@ void codegenPrimOp(PrimOpPtr x,
             unsigned k = rt->varFieldPosition + i;
             CValuePtr outi = out->values[i];
             assert(outi->type == pointerType(fieldTypes[k]));
-            llvm::Value *ptr = ctx->builder->CreateConstGEP2_32(vrec, 0, k);
+            llvm::Value *ptr = ctx->builder->CreateConstGEP2_32(llvmType(rt), vrec, 0, k);
             ctx->builder->CreateStore(ptr, outi->llValue);
         }
         break;

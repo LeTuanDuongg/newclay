@@ -1737,12 +1737,12 @@ void codegenCompileTimeValue(EValuePtr ev,
         const llvm::StructLayout *layout = complexTypeLayout(tt);
         char *srcPtr = ev->addr + layout->getElementOffset(1);
         EValuePtr evSrc = new EValue(floatType(tt->bits), srcPtr);
-        llvm::Value *destPtr = ctx->builder->CreateConstGEP2_32(out0->llValue, 0, 0);
+        llvm::Value *destPtr = ctx->builder->CreateConstGEP2_32(llvmType(out0->type), out0->llValue, 0, 0);
         CValuePtr cgDest = new CValue(floatType(tt->bits), destPtr);
         codegenCompileTimeValue(evSrc, ctx, new MultiCValue(cgDest));
         char *srcPtr2 = ev->addr + layout->getElementOffset(0);
         EValuePtr evSrc2 = new EValue(imagType(tt->bits), srcPtr2);
-        llvm::Value *destPtr2 = ctx->builder->CreateConstGEP2_32(out0->llValue, 0, 1);
+        llvm::Value *destPtr2 = ctx->builder->CreateConstGEP2_32(llvmType(out0->type), out0->llValue, 0, 1);
         CValuePtr cgDest2 = new CValue(imagType(tt->bits), destPtr2);
         codegenCompileTimeValue(evSrc2, ctx, new MultiCValue(cgDest2));
         break;
@@ -1765,7 +1765,7 @@ void codegenCompileTimeValue(EValuePtr ev,
             char *srcPtr = ev->addr + layout->getElementOffset(i);
             EValuePtr evSrc = new EValue(tt->elementTypes[i], srcPtr);
             llvm::Value *destPtr =
-                ctx->builder->CreateConstGEP2_32(out0->llValue, 0, i);
+                ctx->builder->CreateConstGEP2_32(llvmType(out0->type), out0->llValue, 0, i);
             CValuePtr cgDest = new CValue(tt->elementTypes[i], destPtr);
             codegenCompileTimeValue(evSrc, ctx, new MultiCValue(cgDest));
         }
@@ -1779,7 +1779,7 @@ void codegenCompileTimeValue(EValuePtr ev,
             char* elementPtr = ev->addr + i * typeSize(arrayType->elementType);
             EValuePtr elementValue = new EValue(arrayType->elementType, elementPtr);
             llvm::Value* destPtr =
-                ctx->builder->CreateConstGEP2_32(out0->llValue, 0, i);
+                ctx->builder->CreateConstGEP2_32(llvmType(out0->type), out0->llValue, 0, i);
             CValuePtr cgDest = new CValue(arrayType->elementType, destPtr);
             codegenCompileTimeValue(elementValue, ctx, new MultiCValue(cgDest));
         }
