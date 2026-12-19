@@ -7,6 +7,8 @@
 #endif
 
 #include <string>
+#include <memory>
+#include <utility>
 #include <vector>
 #include <exception>
 #include <map>
@@ -584,14 +586,14 @@ struct Location;
 
 struct Source : public Object {
     string fileName;
-    llvm::OwningPtr<llvm::MemoryBuffer> buffer;
+    std::unique_ptr<llvm::MemoryBuffer> buffer;
     llvm::TrackingVH<llvm::MDNode> debugInfo;
 
     Source(llvm::StringRef fileName);
     Source(llvm::StringRef lineOfCode, int dummy);
 
-    Source(llvm::StringRef fileName, llvm::MemoryBuffer *buffer)
-        : Object(SOURCE), fileName(fileName), buffer(buffer), debugInfo(NULL)
+    Source(llvm::StringRef fileName, std::unique_ptr<llvm::MemoryBuffer> buffer)
+        : Object(SOURCE), fileName(fileName), buffer(std::move(buffer)), debugInfo(NULL)
     { }
 
     const char *data() const { return buffer->getBufferStart(); }

@@ -30,14 +30,16 @@ ModulePtr globalMainModule;
 Source::Source(llvm::StringRef fileName)
     : Object(SOURCE), fileName(fileName), debugInfo(NULL)
 {
-    if (llvm::error_code ec = llvm::MemoryBuffer::getFileOrSTDIN(fileName, buffer))
+    auto result = llvm::MemoryBuffer::getFileOrSTDIN(fileName);
+    if (std::error_code ec = result.getError())
         error("unable to open file " + fileName + ": " + ec.message());
+    buffer = std::move(*result);
 }
 
 Source::Source(llvm::StringRef lineOfCode, int dummy)
     : Object(SOURCE), debugInfo(NULL)
 {
-    buffer.reset(llvm::MemoryBuffer::getMemBufferCopy(lineOfCode));
+    buffer = llvm::MemoryBuffer::getMemBufferCopy(lineOfCode);
 }
 
 
