@@ -1890,7 +1890,8 @@ llvm::Value *codegenSimpleConstant(EValuePtr ev)
             //use APfloat to get an 80bit value
             bits[0] = *(uint64_t*)ev->addr;
             bits[1] = *(uint16_t*)((uint64_t*)ev->addr + 1);
-            val = llvm::ConstantFP::get( llvmContext(), llvm::APFloat(llvm::APInt(80, 2, bits)));
+            val = llvm::ConstantFP::get(llvmContext(),
+                llvm::APFloat(llvm::APFloat::x87DoubleExtended(), llvm::APInt(80, 2, bits)));
             break;
         default :
             assert(false);
