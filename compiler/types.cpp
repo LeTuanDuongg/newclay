@@ -1262,52 +1262,49 @@ static void declareLLVMType(TypePtr t) {
         ArrayType *x = (ArrayType *)t.ptr();
         t->llType = llvmArrayType(x->elementType, x->size);
         if (llvmDIBuilder != NULL) {
-            llvm::Value* elementRange = llvmDIBuilder->getOrCreateSubrange(
-                0,
-                x->size - 1);
-            llvm::DIArray elementRangeArray = llvmDIBuilder->getOrCreateArray(
-                llvm::makeArrayRef(&elementRange, &elementRange + 1));
-            t->debugInfo = (llvm::MDNode*)llvmDIBuilder->createArrayType(
+            auto *elementRange = llvmDIBuilder->getOrCreateSubrange(0, x->size);
+            auto elementRangeArray = llvmDIBuilder->getOrCreateArray({elementRange});
+            t->debugInfo.reset(llvmDIBuilder->createArrayType(
                 debugTypeSize(t->llType),
                 debugTypeAlignment(t->llType),
                 llvmTypeDebugInfo(x->elementType),
-                elementRangeArray);
+                elementRangeArray));
         }
         break;
     }
     case VEC_TYPE : {
         VecType *x = (VecType *)t.ptr();
-        t->llType = llvm::VectorType::get(llvmType(x->elementType), x->size);
+        t->llType = llvm::FixedVectorType::get(llvmType(x->elementType), x->size);
         if (llvmDIBuilder != NULL) {
-            llvm::Value* elementRange = llvmDIBuilder->getOrCreateSubrange(
-                0,
-                x->size - 1);
-            llvm::DIArray elementRangeArray = llvmDIBuilder->getOrCreateArray(
-                llvm::makeArrayRef(&elementRange, &elementRange + 1));
-            t->debugInfo = (llvm::MDNode*)llvmDIBuilder->createVectorType(
-                x->size,
+            auto *elementRange = llvmDIBuilder->getOrCreateSubrange(0, x->size);
+            auto elementRangeArray = llvmDIBuilder->getOrCreateArray({elementRange});
+            t->debugInfo.reset(llvmDIBuilder->createVectorType(
+                debugTypeSize(t->llType),
                 debugTypeAlignment(llvmType(x->elementType)),
                 llvmTypeDebugInfo(x->elementType),
-                elementRangeArray);
+                elementRangeArray));
         }
         break;
     }
     case TUPLE_TYPE : {
         t->llType = llvm::StructType::create(llvmContext(), typeName(t));
         if (llvmDIBuilder != NULL)
-            t->debugInfo = (llvm::MDNode*)llvmDIBuilder->createTemporaryType();
+            t->debugInfo.reset(llvmDIBuilder->createReplaceableCompositeType(
+                llvm::dwarf::DW_TAG_structure_type, "", nullptr, nullptr, 0));
         break;
     }
     case UNION_TYPE : {
         t->llType = llvm::StructType::create(llvmContext(), typeName(t));
         if (llvmDIBuilder != NULL)
-            t->debugInfo = (llvm::MDNode*)llvmDIBuilder->createTemporaryType();
+            t->debugInfo.reset(llvmDIBuilder->createReplaceableCompositeType(
+                llvm::dwarf::DW_TAG_structure_type, "", nullptr, nullptr, 0));
         break;
     }
     case RECORD_TYPE : {
         t->llType = llvm::StructType::create(llvmContext(), typeName(t));
         if (llvmDIBuilder != NULL)
-            t->debugInfo = (llvm::MDNode*)llvmDIBuilder->createTemporaryType();
+            t->debugInfo.reset(llvmDIBuilder->createReplaceableCompositeType(
+                llvm::dwarf::DW_TAG_structure_type, "", nullptr, nullptr, 0));
         break;
     }
     case VARIANT_TYPE : {
@@ -1317,7 +1314,8 @@ static void declareLLVMType(TypePtr t) {
             declareLLVMType(reprType);
         t->llType = reprType->llType;
         if (llvmDIBuilder != NULL)
-            t->debugInfo = (llvm::MDNode*)llvmDIBuilder->createTemporaryType();
+            t->debugInfo.reset(llvmDIBuilder->createReplaceableCompositeType(
+                llvm::dwarf::DW_TAG_structure_type, "", nullptr, nullptr, 0));
         break;
     }
     case STATIC_TYPE : {
@@ -1333,7 +1331,7 @@ static void declareLLVMType(TypePtr t) {
         t->llType = llvmType(cIntType);
         if (llvmDIBuilder != NULL) {
             EnumType *en = (EnumType*)t.ptr();
-            llvm::SmallVector<llvm::Value*,16> enumerators;
+            llvm::SmallVector<llvm::Metadata*,16> enumerators;
             for (vector<EnumMemberPtr>::const_iterator i = en->enumeration->members.begin(),
                     end = en->enumeration->members.end();
                  i != end;
@@ -1342,12 +1340,12 @@ static void declareLLVMType(TypePtr t) {
                 enumerators.push_back(
                     llvmDIBuilder->createEnumerator((*i)->name->str, (unsigned)((*i)->index)));
             }
-            llvm::DIArray enumArray = llvmDIBuilder->getOrCreateArray(enumerators);
+            auto enumArray = llvmDIBuilder->getOrCreateArray(enumerators);
 
             unsigned line, column;
             llvm::DIFile *file = getDebugLineCol(en->enumeration->location, line, column);
 
-            t->debugInfo = (llvm::MDNode*)llvmDIBuilder->createEnumerationType(
+            t->debugInfo.reset(llvmDIBuilder->createEnumerationType(
                 lookupModuleDebugInfo(en->enumeration->env), // scope
                 typeName(t),
                 file,
@@ -1355,7 +1353,7 @@ static void declareLLVMType(TypePtr t) {
                 debugTypeSize(t->llType),
                 debugTypeAlignment(t->llType),
                 enumArray,
-                llvm::DIType());
+                nullptr));
         }
         break;
     }
@@ -1366,7 +1364,8 @@ static void declareLLVMType(TypePtr t) {
             declareLLVMType(reprType);
         t->llType = reprType->llType;
         if (llvmDIBuilder != NULL)
-            t->debugInfo = (llvm::MDNode*)llvmDIBuilder->createTemporaryType();
+            t->debugInfo.reset(llvmDIBuilder->createReplaceableCompositeType(
+                llvm::dwarf::DW_TAG_structure_type, "", nullptr, nullptr, 0));
         break;
     }
     default :
@@ -1407,10 +1406,10 @@ static void defineLLVMType(TypePtr t) {
         theType->setBody(llTypes);
 
         if (llvmDIBuilder != NULL) {
-            llvm::TrackingVH<llvm::MDNode> placeholderNode = (llvm::MDNode*)x->getDebugInfo();
-            llvm::DIType placeholder(placeholderNode);
+            llvm::TempMDNode placeholderNode(x->getDebugInfo());
+            auto *placeholder = llvm::cast<llvm::DIType>(placeholderNode.get());
 
-            vector<llvm::Value*> members;
+            vector<llvm::Metadata*> members;
             size_t debugOffset = 0;
             vector<TypePtr>::iterator i, end;
             for (i = x->elementTypes.begin(), end = x->elementTypes.end();
@@ -1432,25 +1431,24 @@ static void defineLLVMType(TypePtr t) {
                     debugSize, // size
                     debugAlign, // align
                     debugOffset, // offset
-                    0, // flags
+                    llvm::DINode::FlagZero, // flags
                     llvmTypeDebugInfo(*i) // type
                     ));
                 debugOffset += debugSize;
             }
 
-            llvm::DIArray memberArray = llvmDIBuilder->getOrCreateArray(
-                llvm::makeArrayRef(members));
+            auto memberArray = llvmDIBuilder->getOrCreateArray(members);
 
-            t->debugInfo = (llvm::MDNode*)llvmDIBuilder->createStructType(
+            t->debugInfo.reset(llvmDIBuilder->createStructType(
                 primitivesModule()->getDebugInfo(), // scope
                 typeName(t),
                 globalMainModule->source->getDebugInfo(), // file
                 0, // lineNo
                 debugTypeSize(t->llType),
                 debugTypeAlignment(t->llType),
-                0, // flags
-                memberArray);
-            llvm::DIType(placeholderNode).replaceAllUsesWith(t->getDebugInfo());
+                llvm::DINode::FlagZero, // flags
+                nullptr, memberArray));
+            llvmDIBuilder->replaceTemporary(std::move(placeholderNode), t->getDebugInfo());
         }
         break;
     }
@@ -1490,10 +1488,10 @@ static void defineLLVMType(TypePtr t) {
         theType->setBody(llTypes);
 
         if (llvmDIBuilder != NULL) {
-            llvm::TrackingVH<llvm::MDNode> placeholderNode = (llvm::MDNode*)x->getDebugInfo();
-            llvm::DIType placeholder(placeholderNode);
+            llvm::TempMDNode placeholderNode(x->getDebugInfo());
+            auto *placeholder = llvm::cast<llvm::DIType>(placeholderNode.get());
 
-            vector<llvm::Value*> members;
+            vector<llvm::Metadata*> members;
             vector<TypePtr>::iterator i, end;
             for (i = x->memberTypes.begin(), end = x->memberTypes.end();
                  i != end;
@@ -1513,24 +1511,23 @@ static void defineLLVMType(TypePtr t) {
                     debugSize, // size
                     debugAlign, // align
                     0, // offset
-                    0, // flags
+                    llvm::DINode::FlagZero, // flags
                     llvmTypeDebugInfo(*i) // type
                     ));
             }
 
-            llvm::DIArray memberArray = llvmDIBuilder->getOrCreateArray(
-                llvm::makeArrayRef(members));
+            auto memberArray = llvmDIBuilder->getOrCreateArray(members);
 
-            t->debugInfo = (llvm::MDNode*)llvmDIBuilder->createUnionType(
+            t->debugInfo.reset(llvmDIBuilder->createUnionType(
                 primitivesModule()->getDebugInfo(), // scope
                 typeName(t),
                 globalMainModule->source->getDebugInfo(), // file
                 0, // lineNo
                 debugTypeSize(t->llType),
                 debugTypeAlignment(t->llType),
-                0, // flags
-                memberArray);
-            llvm::DIType(placeholderNode).replaceAllUsesWith(t->getDebugInfo());
+                llvm::DINode::FlagZero, // flags
+                memberArray));
+            llvmDIBuilder->replaceTemporary(std::move(placeholderNode), t->getDebugInfo());
         }
         break;
     }
@@ -1550,10 +1547,10 @@ static void defineLLVMType(TypePtr t) {
         theType->setBody(llTypes);
 
         if (llvmDIBuilder != NULL) {
-            llvm::TrackingVH<llvm::MDNode> placeholderNode = (llvm::MDNode*)x->getDebugInfo();
-            llvm::DIType placeholder(placeholderNode);
+            llvm::TempMDNode placeholderNode(x->getDebugInfo());
+            auto *placeholder = llvm::cast<llvm::DIType>(placeholderNode.get());
             llvm::ArrayRef<IdentifierPtr> fieldNames = recordFieldNames(x);
-            vector<llvm::Value*> members;
+            vector<llvm::Metadata*> members;
             size_t debugOffset = 0;
             for (size_t i = 0; i < fieldNames.size(); ++i) {
                 if (x->hasVarField && i >= x->varFieldPosition) {
@@ -1580,7 +1577,7 @@ static void defineLLVMType(TypePtr t) {
                                 debugSize, // size
                                 debugAlign, // align
                                 debugOffset, // offset
-                                0, // flags
+                                llvm::DINode::FlagZero, // flags
                                 llvmTypeDebugInfo(fieldTypes[i+j]) // type
                                 ));
                             debugOffset += debugSize;
@@ -1605,7 +1602,7 @@ static void defineLLVMType(TypePtr t) {
                             debugSize, // size
                             debugAlign, // align
                             debugOffset, // offset
-                            0, // flags
+                            llvm::DINode::FlagZero, // flags
                             llvmTypeDebugInfo(fieldTypes[k]) // type
                             ));
                         debugOffset += debugSize;
@@ -1629,29 +1626,28 @@ static void defineLLVMType(TypePtr t) {
                         debugSize, // size
                         debugAlign, // align
                         debugOffset, // offset
-                        0, // flags
+                        llvm::DINode::FlagZero, // flags
                         llvmTypeDebugInfo(fieldTypes[i]) // type
                         ));
                     debugOffset += debugSize;
                 }
             }
 
-            llvm::DIArray memberArray = llvmDIBuilder->getOrCreateArray(
-                llvm::makeArrayRef(members));
+            auto memberArray = llvmDIBuilder->getOrCreateArray(members);
 
             unsigned line, column;
             llvm::DIFile *file = getDebugLineCol(x->record->location, line, column);
 
-            t->debugInfo = (llvm::MDNode*)llvmDIBuilder->createStructType(
+            t->debugInfo.reset(llvmDIBuilder->createStructType(
                 lookupModuleDebugInfo(x->record->env), // scope
                 typeName(t),
                 file, // file
                 line, // lineNo
                 debugTypeSize(t->llType),
                 debugTypeAlignment(t->llType),
-                0, // flags
-                memberArray);
-            llvm::DIType(placeholderNode).replaceAllUsesWith(t->getDebugInfo());
+                llvm::DINode::FlagZero, // flags
+                nullptr, memberArray));
+            llvmDIBuilder->replaceTemporary(std::move(placeholderNode), t->getDebugInfo());
         }
         break;
     }
@@ -1664,9 +1660,9 @@ static void defineLLVMType(TypePtr t) {
             defineLLVMType(reprType);
 
         if (llvmDIBuilder != NULL) {
-            llvm::TrackingVH<llvm::MDNode> placeholderNode = (llvm::MDNode*)x->getDebugInfo();
+            llvm::TempMDNode placeholderNode(x->getDebugInfo());
             
-            llvm::DIType(placeholderNode).replaceAllUsesWith(llvmTypeDebugInfo(reprType));
+            llvmDIBuilder->replaceTemporary(std::move(placeholderNode), llvmTypeDebugInfo(reprType));
         }
         break;
     }
@@ -1679,9 +1675,9 @@ static void defineLLVMType(TypePtr t) {
             defineLLVMType(reprType);
 
         if (llvmDIBuilder != NULL) {
-            llvm::TrackingVH<llvm::MDNode> placeholderNode = (llvm::MDNode*)x->getDebugInfo();
+            llvm::TempMDNode placeholderNode(x->getDebugInfo());
             
-            llvm::DIType(placeholderNode).replaceAllUsesWith(llvmTypeDebugInfo(reprType));
+            llvmDIBuilder->replaceTemporary(std::move(placeholderNode), llvmTypeDebugInfo(reprType));
         }
         break;
     }
