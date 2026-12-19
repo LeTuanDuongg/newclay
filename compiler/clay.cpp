@@ -355,8 +355,7 @@ static bool generateBinary(llvm::Module *module,
     if (sharedLib) {
         clangArgs.push_back("-shared");
 
-        if (triple.getOS() == llvm::Triple::MinGW32
-            || triple.getOS() == llvm::Triple::Cygwin) {
+        if (triple.isOSCygMing()) {
 
             PathString defPath;
             outputFilePath.toVector(defPath);
@@ -482,9 +481,7 @@ static void usage(char *argv0)
 }
 
 static string sharedExtensionForTarget(llvm::Triple const &triple) {
-    if (triple.getOS() == llvm::Triple::Win32
-        || triple.getOS() == llvm::Triple::MinGW32
-        || triple.getOS() == llvm::Triple::Cygwin) {
+    if (triple.isOSWindows()) {
         return ".dll";
     } else if (triple.getOS() == llvm::Triple::Darwin) {
         return ".dylib";
@@ -502,9 +499,7 @@ static string objExtensionForTarget(llvm::Triple const &triple) {
 }
 
 static string exeExtensionForTarget(llvm::Triple const &triple) {
-    if (triple.getOS() == llvm::Triple::Win32
-        || triple.getOS() == llvm::Triple::MinGW32
-        || triple.getOS() == llvm::Triple::Cygwin) {
+    if (triple.isOSWindows()) {
         return ".exe";
     } else {
         return "";

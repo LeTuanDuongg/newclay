@@ -55,14 +55,11 @@ static llvm::StringRef getOS(llvm::Triple const &triple) {
     case llvm::Triple::DragonFly : return "dragonfly";
     case llvm::Triple::FreeBSD : return "freebsd";
     case llvm::Triple::Linux : return "linux";
-    case llvm::Triple::Cygwin :
-    case llvm::Triple::MinGW32 :
     case llvm::Triple::Win32 : return "windows";
     case llvm::Triple::NetBSD : return "netbsd";
     case llvm::Triple::OpenBSD : return "openbsd";
     case llvm::Triple::Solaris : return "solaris";
     case llvm::Triple::Haiku : return "haiku";
-    case llvm::Triple::Minix : return "minix";
     default : {
         llvm::StringRef os = triple.getOSName();
         if (os.empty())
@@ -73,6 +70,8 @@ static llvm::StringRef getOS(llvm::Triple const &triple) {
 }
 
 static llvm::StringRef getOSGroup(llvm::Triple const &triple) {
+    if (triple.getOSName() == "minix")
+        return "unix";
     switch (triple.getOS()) {
     case llvm::Triple::Darwin :
     case llvm::Triple::DragonFly :
@@ -81,8 +80,7 @@ static llvm::StringRef getOSGroup(llvm::Triple const &triple) {
     case llvm::Triple::NetBSD :
     case llvm::Triple::OpenBSD :
     case llvm::Triple::Solaris :
-    case llvm::Triple::Haiku :
-    case llvm::Triple::Minix : return "unix";
+    case llvm::Triple::Haiku : return "unix";
     default : return "";
     }
 }
@@ -129,7 +127,7 @@ static void initModuleSuffixes() {
 #define ADD_SUFFIX(fmt) \
     sout << fmt; \
     moduleSuffixes.push_back(sout.str()); \
-    buf.clear(); sout.resync();
+    buf.clear();
 
     ADD_SUFFIX("." << os << "." << cpu << "." << bits << ".clay")
     ADD_SUFFIX("." << os << "." << cpu << ".clay")
