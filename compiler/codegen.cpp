@@ -1574,7 +1574,7 @@ void codegenExternalProcedure(ExternalProcedurePtr x, bool codegenBody)
         if (llvmDIBuilder != NULL) {
             file = getDebugLineCol(x->location, line, column);
 
-            vector<llvm::Value*> debugParamTypes;
+            vector<llvm::Metadata*> debugParamTypes;
             if (x->returnType2 == NULL)
                 debugParamTypes.push_back(llvmVoidTypeDebugInfo());
             else
@@ -1582,26 +1582,19 @@ void codegenExternalProcedure(ExternalProcedurePtr x, bool codegenBody)
             for (size_t i = 0; i < x->args.size(); ++i)
                 debugParamTypes.push_back(llvmTypeDebugInfo(x->args[i]->type2));
 
-            llvm::DIArray debugParamArray = llvmDIBuilder->getOrCreateArray(
-                llvm::makeArrayRef(debugParamTypes));
-
-            llvm::DIType typeDebugInfo = llvmDIBuilder->createSubroutineType(
-                file, // file
-                debugParamArray);
-
-            x->debugInfo = (llvm::MDNode*)llvmDIBuilder->createFunction(
+            auto *typeDebugInfo = llvmDIBuilder->createSubroutineType(
+                llvmDIBuilder->getOrCreateTypeArray(debugParamTypes));
+            auto *subprogram = llvmDIBuilder->createFunction(
                 lookupModuleDebugInfo(x->env), // scope
                 x->name->str, // name
                 llvmFuncName, // linkage name
                 file, // file
                 line, // line
-                typeDebugInfo, // type
-                false, // isLocalToUnit
-                !!x->body, // isDefinition XXX
-                0, // flags
-                false, // isOptimized
-                x->llvmFunc // function
-            );
+                typeDebugInfo, line, llvm::DINode::FlagZero,
+                x->body ? llvm::DISubprogram::SPFlagDefinition : llvm::DISubprogram::SPFlagZero);
+            x->debugInfo.reset(subprogram);
+            if (x->body)
+                x->llvmFunc->setSubprogram(subprogram);
         }
     }
 
@@ -2944,19 +2937,19 @@ void codegenCodeBody(InvokeEntry* entry)
     if (llvmDIBuilder != NULL) {
         file = getDebugLineCol(entry->origCode->location, line, column);
 
-        vector<llvm::Value*> debugParamTypes;
+        vector<llvm::Metadata*> debugParamTypes;
         debugParamTypes.push_back(llvmVoidTypeDebugInfo());
         for (size_t i = 0; i < entry->argsKey.size(); ++i) {
-            llvm::DIType argType = llvmTypeDebugInfo(entry->argsKey[i]);
-            llvm::DIType argRefType
+            llvm::DIType *argType = llvmTypeDebugInfo(entry->argsKey[i]);
+            llvm::DIType *argRefType
                 = llvmDIBuilder->createReferenceType(
                     llvm::dwarf::DW_TAG_reference_type,
                     argType);
             debugParamTypes.push_back(argRefType);
         }
         for (size_t i = 0; i < entry->returnTypes.size(); ++i) {
-            llvm::DIType returnType = llvmTypeDebugInfo(entry->returnTypes[i]);
-            llvm::DIType returnRefType = entry->returnIsRef[i]
+            llvm::DIType *returnType = llvmTypeDebugInfo(entry->returnTypes[i]);
+            llvm::DIType *returnRefType = entry->returnIsRef[i]
                 ? llvmDIBuilder->createReferenceType(
                     llvm::dwarf::DW_TAG_reference_type,
                     llvmDIBuilder->createReferenceType(
@@ -2969,26 +2962,18 @@ void codegenCodeBody(InvokeEntry* entry)
             debugParamTypes.push_back(returnRefType);
         }
 
-        llvm::DIArray debugParamArray = llvmDIBuilder->getOrCreateArray(
-            llvm::makeArrayRef(debugParamTypes));
-
-        llvm::DIType typeDebugInfo = llvmDIBuilder->createSubroutineType(
-            file,
-            debugParamArray);
-
-        entry->debugInfo = (llvm::MDNode*)llvmDIBuilder->createFunction(
+        auto *typeDebugInfo = llvmDIBuilder->createSubroutineType(
+            llvmDIBuilder->getOrCreateTypeArray(debugParamTypes));
+        auto *subprogram = llvmDIBuilder->createFunction(
             lookupModuleDebugInfo(entry->env),
             callableName,
             llvmFuncName,
             file,
             line,
-            typeDebugInfo,
-            true, // isLocalToUnit
-            true, // isDefinition
-            0,
-            false, // isOptimized
-            entry->llvmFunc
-        );
+            typeDebugInfo, line, llvm::DINode::FlagZero,
+            llvm::DISubprogram::SPFlagLocalToUnit | llvm::DISubprogram::SPFlagDefinition);
+        entry->debugInfo.reset(subprogram);
+        entry->llvmFunc->setSubprogram(subprogram);
 
         ctx.pushDebugScope(llvmDIBuilder->createLexicalBlock(
             entry->getDebugInfo(),
