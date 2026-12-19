@@ -404,7 +404,6 @@ static SourcePtr evalToSource(Location const &location, ExprListPtr args, EnvPtr
     printFileLineCol(sourceNameOut, location);
     sourceNameOut << ">";
 
-    sourceTextOut.flush();
     return new Source(sourceNameOut.str(),
         llvm::MemoryBuffer::getMemBufferCopy(sourceTextBuf));
 }
