@@ -2428,9 +2428,9 @@ struct CCodePointerType : public Type {
     vector<TypePtr> argTypes;
     TypePtr returnType; // NULL if void return
 
-    llvm::Type *callType;
+    llvm::FunctionType *callType;
 
-    llvm::Type *getCallType();
+    llvm::FunctionType *getCallType();
 
     const CallingConv callingConv:3;
     const bool hasVarArgs:1;

@@ -1045,7 +1045,7 @@ llvm::Type *llvmVoidType() {
     return llvm::Type::getVoidTy(llvmContext());
 }
 
-llvm::Type *CCodePointerType::getCallType() {
+llvm::FunctionType *CCodePointerType::getCallType() {
     if (this->callType == NULL) {
         ExternalTargetPtr target = getExternalTarget();
         ExternalFunction *extFunc = target->getExternalFunction(
@@ -1053,7 +1053,7 @@ llvm::Type *CCodePointerType::getCallType() {
             this->argTypes.size(), this->hasVarArgs);
 
         llvm::FunctionType *llFuncType = extFunc->getLLVMFunctionType();
-        this->callType = llvm::PointerType::getUnqual(llFuncType);
+        this->callType = llFuncType;
     }
     return this->callType;
 }
@@ -1233,6 +1233,7 @@ static void declareLLVMType(TypePtr t) {
                 argTypes.push_back(llvmType(x->argTypes[i]));
             llvm::FunctionType *funcType =
                 llvm::FunctionType::get(returnType, argTypes, x->hasVarArgs);
+            x->callType = funcType;
             t->llType = llvm::PointerType::getUnqual(funcType);
         } else {
             // Deriving the C ABI type may require type recursion, so cast to void()*

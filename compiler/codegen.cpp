@@ -187,7 +187,7 @@ void codegenCallCode(InvokeEntry* entry,
                      MultiCValuePtr args,
                      CodegenContext* ctx,
                      MultiCValuePtr out);
-void codegenLowlevelCall(llvm::Value *llCallable,
+void codegenLowlevelCall(llvm::FunctionCallee llCallable,
                          llvm::ArrayRef<llvm::Value *> args,
                          CodegenContext* ctx);
 void codegenCallInline(InvokeEntry* entry,
@@ -2472,7 +2472,11 @@ void codegenCallPointer(CValuePtr x,
             assert(cv->type == t->returnTypes[i]);
         llArgs.push_back(cv->llValue);
     }
-    codegenLowlevelCall(llCallable, llArgs, ctx);
+    vector<llvm::Type *> llArgTypes;
+    for (auto *arg : llArgs)
+        llArgTypes.push_back(arg->getType());
+    auto *signature = llvm::FunctionType::get(exceptionReturnType(), llArgTypes, false);
+    codegenLowlevelCall(llvm::FunctionCallee(signature, llCallable), llArgs, ctx);
 }
 
 
@@ -2521,7 +2525,7 @@ void codegenCallCode(InvokeEntry* entry,
 // codegenLowlevelCall - generate exception checked call
 //
 
-void codegenLowlevelCall(llvm::Value *llCallable,
+void codegenLowlevelCall(llvm::FunctionCallee llCallable,
                          llvm::ArrayRef<llvm::Value *> args,
                          CodegenContext* ctx)
 {

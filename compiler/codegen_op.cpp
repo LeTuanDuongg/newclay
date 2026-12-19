@@ -573,7 +573,7 @@ static void codegenCWrapper(InvokeEntry* entry, CallingConv cc)
         innerArgs.push_back(ret->value->llValue);
 
     // XXX check exception
-    ctx.builder->CreateCall(entry->llvmFunc, llvm::makeArrayRef(innerArgs));
+    ctx.builder->CreateCall(entry->llvmFunc, innerArgs);
 
     extFunc->returnStatement(extFunc->retInfo, returns, &ctx);
 
@@ -623,11 +623,8 @@ static void codegenCallCCode(CCodePointerTypePtr t,
                                   ctx, true);
         }
     }
-    llvm::Value *llCastCallable = t->callingConv == CC_LLVM
-        ? llCallable
-        : ctx->builder->CreateBitCast(llCallable, t->getCallType());
     llvm::CallInst *callInst =
-        ctx->builder->CreateCall(llCastCallable, llvm::makeArrayRef(llArgs));
+        ctx->builder->CreateCall(t->getCallType(), llCallable, llArgs);
     llvm::CallingConv::ID callingConv = extFunc->llConv;
     callInst->setCallingConv(callingConv);
     for (vector< pair<unsigned, llvm::Attribute> >::iterator
