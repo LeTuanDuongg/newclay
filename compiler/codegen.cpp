@@ -4779,8 +4779,12 @@ llvm::TargetMachine *initLLVM(llvm::StringRef targetTriple,
         opts, reloc, std::nullopt, level);
 
     if (targetMachine != NULL) {
-        llvmModule->setDataLayout(targetMachine->createDataLayout());
-        llvmDataLayout = &llvmModule->getDataLayout();
+        // Parsing inline IR resets the module layout. Clay caches StructLayout
+        // pointers, so their owner must survive each parseAssemblyInto call.
+        static std::optional<llvm::DataLayout> targetLayout;
+        targetLayout.emplace(targetMachine->createDataLayout());
+        llvmDataLayout = &*targetLayout;
+        llvmModule->setDataLayout(*llvmDataLayout);
     }
 
     return targetMachine;
