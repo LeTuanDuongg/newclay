@@ -1,14 +1,15 @@
-# Clay revive
+# AGENTS.md — Clay Revival (Current Scope: Build & Test on CI)
 
-Our continuation of jckarter/clay for modern Linux, C++17 and LLVM.
+## Goal
+Minimally update `jckarter/clay` so it compiles and passes its original test suite on modern Linux (`ubuntu-latest`) with modern CMake, Clang, and LLVM.
 
-- Work directly on main. No feature branches. Ask before pushing or merging.
-- Keep diffs minimal. Preserve language semantics, layout, style and original tests.
-- Use GitHub Actions on ubuntu-latest for builds and tests. No local LLVM setup.
-- Fix only the first failing group in the latest Actions log. Proceed in order.
-  1. CMake configuration and LLVM discovery.
-  2. C++17 headers, removed APIs and compiler diagnostics.
-  3. LLVM API compatibility until clay links.
-  4. Original test runner and codegen/runtime failures.
-- Avoid speculative edits, refactors and new dependencies without approval.
-- Review the diff and report changes, checks and push readiness in 2–4 bullets.
+## Hard Rules
+- **Minimal diffs only:** Preserve original Clay semantics, syntax, and directory structure. Do NOT refactor into C++20 smart pointers or rewrite compiler passes unless required to compile or pass tests.
+- **Single-trunk workflow:** Work directly on `main`. Do NOT create feature branches.
+- **No local LLVM / Docker:** Build and verify exclusively via GitHub Actions (`.github/workflows/build.yml`).
+- **One milestone at a time:**
+  1. CMake/Config (`CMakeLists.txt` -> `cmake -B build -G Ninja` succeeds).
+  2. C++17 & headers (fix missing `#include`s, removed APIs like `std::auto_ptr`).
+  3. LLVM API compatibility in `compiler/` (until `clay` links cleanly).
+  4. Test runner (Python 2 -> Python 3 if needed) and remaining test failures.
+- **Roadmap reference:** Long-term "Clay 2.0" ideas live in `ROADMAP.md` — ignore them until Milestones 1–4 are green on CI.
