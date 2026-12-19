@@ -723,10 +723,10 @@ struct ANode : public Object {
     ANode(ObjectKind objKind)
         : Object(objKind) {}
     void *operator new(size_t num_bytes) {
-        return ANodeAllocator->Allocate(num_bytes, llvm::AlignOf<ANode>::Alignment);
+        return ANodeAllocator->Allocate(num_bytes, llvm::Align(alignof(ANode)));
     }
-    void operator delete(void* anode) {
-        ANodeAllocator->Deallocate(anode);
+    void operator delete(void* anode, size_t num_bytes) {
+        ANodeAllocator->Deallocate(anode, num_bytes, alignof(ANode));
     }
 };
 
@@ -2366,10 +2366,10 @@ struct Type : public Object {
     {}
 
     void *operator new(size_t num_bytes) {
-        return ANodeAllocator->Allocate(num_bytes, llvm::AlignOf<Type>::Alignment);
+        return ANodeAllocator->Allocate(num_bytes, llvm::Align(alignof(Type)));
     }
-    void operator delete(void* type) {
-        ANodeAllocator->Deallocate(type);
+    void operator delete(void* type, size_t num_bytes) {
+        ANodeAllocator->Deallocate(type, num_bytes, alignof(Type));
     }
     llvm::DIType *getDebugInfo() { return llvm::dyn_cast_or_null<llvm::DIType>(debugInfo.get()); }
 };
