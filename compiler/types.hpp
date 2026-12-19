@@ -93,8 +93,8 @@ llvm::Type *llvmArrayType(TypePtr type, unsigned size);
 llvm::Type *llvmVoidType();
 
 llvm::Type *llvmType(TypePtr t);
-llvm::DIType llvmTypeDebugInfo(TypePtr t);
-llvm::DIType llvmVoidTypeDebugInfo();
+llvm::DIType *llvmTypeDebugInfo(TypePtr t);
+llvm::DIType *llvmVoidTypeDebugInfo();
 
 size_t typeSize(TypePtr t);
 size_t typeAlignment(TypePtr t);

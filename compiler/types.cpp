@@ -1089,17 +1089,17 @@ llvm::StructType *llvmStaticType() {
     return theType;
 }
 
-llvm::DIType llvmTypeDebugInfo(TypePtr t) {
+llvm::DIType *llvmTypeDebugInfo(TypePtr t) {
     if (t->llType == NULL)
         declareLLVMType(t);
 
-    llvm::DIType r = t->getDebugInfo();
-    assert(r.Verify());
+    llvm::DIType *r = t->getDebugInfo();
+    assert(r != NULL);
     return r;
 }
 
-llvm::DIType llvmVoidTypeDebugInfo() {
-    return llvm::DIType(NULL);
+llvm::DIType *llvmVoidTypeDebugInfo() {
+    return NULL;
 }
 
 static void declareLLVMType(TypePtr t) {

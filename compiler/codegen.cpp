@@ -1438,14 +1438,11 @@ void codegenGVarInstance(GVarInstancePtr x)
     if (llvmDIBuilder != NULL) {
         unsigned line, column;
         llvm::DIFile *file = getDebugLineCol(x->gvar->location, line, column);
-        x->debugInfo = (llvm::MDNode*)llvmDIBuilder->createGlobalVariable(
-            nameStr.str(),
-            file,
-            line,
-            llvmTypeDebugInfo(y.type),
-            true, // isLocalToUnit
-            x->llGlobal
-        );
+        auto *expr = llvmDIBuilder->createGlobalVariableExpression(
+            file, nameStr.str(), x->llGlobal->getName(), file, line,
+            llvmTypeDebugInfo(y.type), true, !x->llGlobal->isDeclaration());
+        x->llGlobal->addDebugInfo(expr);
+        x->debugInfo.reset(expr->getVariable());
     }
 
     // generate initializer
@@ -1498,14 +1495,11 @@ void codegenExternalVariable(ExternalVariablePtr x)
     if (llvmDIBuilder != NULL) {
         unsigned line, column;
         llvm::DIFile *file = getDebugLineCol(x->location, line, column);
-        x->debugInfo = (llvm::MDNode*)llvmDIBuilder->createGlobalVariable(
-            x->name->str,
-            file,
-            line,
-            llvmTypeDebugInfo(x->type2),
-            false, // isLocalToUnit
-            x->llGlobal
-        );
+        auto *expr = llvmDIBuilder->createGlobalVariableExpression(
+            file, x->name->str, x->llGlobal->getName(), file, line,
+            llvmTypeDebugInfo(x->type2), false, !x->llGlobal->isDeclaration());
+        x->llGlobal->addDebugInfo(expr);
+        x->debugInfo.reset(expr->getVariable());
     }
 
 }
