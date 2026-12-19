@@ -86,7 +86,7 @@ static string lambdaName(LambdaPtr x)
         printFileLineCol(shortName, x->location);
         shortName << ">";
 
-        return shortName.str();
+        return shortName.str().str();
     }
 }
 
@@ -100,7 +100,7 @@ void initializeLambda(LambdaPtr x, EnvPtr env)
     llvm::SmallString<128> buf;
     llvm::raw_svector_ostream ostr(buf);
     ostr << "%closureData:" << lname;
-    string closureDataName = ostr.str();
+    string closureDataName = ostr.str().str();
 
     convertFreeVars(x, env, closureDataName, x->freeVars);
     getProcedureMonoTypes(x->mono, env, x->formalArgs, x->hasVarArg);
@@ -282,7 +282,7 @@ static void addFreeVar(LambdaContext &ctx, llvm::StringRef str)
     vector<string>::iterator i;
     i = std::find(ctx.freeVars.begin(), ctx.freeVars.end(), str);
     if (i == ctx.freeVars.end()) {
-        ctx.freeVars.push_back(str);
+        ctx.freeVars.push_back(str.str());
     }
 }
 

@@ -258,7 +258,7 @@ static PathString locateModule(DottedNamePtr name) {
 
 static SourcePtr loadFile(llvm::StringRef fileName, vector<string> *sourceFiles) {
     if (sourceFiles != NULL)
-        sourceFiles->push_back(fileName);
+        sourceFiles->push_back(fileName.str());
 
     SourcePtr src = new Source(fileName);
     if (llvmDIBuilder != NULL) {
@@ -927,7 +927,7 @@ llvm::StringRef primOpName(PrimOpCode op) {
 //
 
 static string toPrimStr(llvm::StringRef s) {
-    string name = s;
+    string name = s.str();
     if (name[s.size() - 1] == 'P')
         name[s.size() - 1] = '?';
     return name;
@@ -1323,7 +1323,7 @@ ModulePtr preludeModule() {
 }
 
 static IdentifierPtr fnameToIdent(llvm::StringRef str) {
-    string s = str;
+    string s = str.str();
     if ((s.size() > 0) && (s[s.size()-1] == 'P'))
         s[s.size()-1] = '?';
     return Identifier::get(s);
