@@ -1481,17 +1481,15 @@ void codegenExternalVariable(ExternalVariablePtr x)
     if (!x->attributesVerified)
         verifyAttributes(x);
     PVData pv = analyzeExternalVariable(x);
-    llvm::GlobalVariable::LinkageTypes linkage;
-    if (x->attrDLLImport)
-        linkage = llvm::GlobalVariable::DLLImportLinkage;
-    else if (x->attrDLLExport)
-        linkage = llvm::GlobalVariable::DLLExportLinkage;
-    else
-        linkage = llvm::GlobalVariable::ExternalLinkage;
+    auto linkage = llvm::GlobalVariable::ExternalLinkage;
     x->llGlobal =
         new llvm::GlobalVariable(
             *llvmModule, llvmType(pv.type), false,
             linkage, NULL, x->name->str.str());
+    if (x->attrDLLImport)
+        x->llGlobal->setDLLStorageClass(llvm::GlobalValue::DLLImportStorageClass);
+    else if (x->attrDLLExport)
+        x->llGlobal->setDLLStorageClass(llvm::GlobalValue::DLLExportStorageClass);
     if (llvmDIBuilder != NULL) {
         unsigned line, column;
         llvm::DIFile *file = getDebugLineCol(x->location, line, column);
@@ -1531,13 +1529,7 @@ void codegenExternalProcedure(ExternalProcedurePtr x, bool codegenBody)
 
     llvm::FunctionType *llFuncType = extFunc->getLLVMFunctionType();
 
-    llvm::GlobalVariable::LinkageTypes linkage;
-    if (x->attrDLLImport)
-        linkage = llvm::GlobalVariable::DLLImportLinkage;
-    else if (x->attrDLLExport)
-        linkage = llvm::GlobalVariable::DLLExportLinkage;
-    else
-        linkage = llvm::GlobalVariable::ExternalLinkage;
+    auto linkage = llvm::GlobalVariable::ExternalLinkage;
 
     string llvmFuncName;
     if (!x->attrAsmLabel.empty()) {
@@ -1565,6 +1557,10 @@ void codegenExternalProcedure(ExternalProcedurePtr x, bool codegenBody)
                                           linkage,
                                           llvmFuncName,
                                           llvmModule);
+            if (x->attrDLLImport)
+                func->setDLLStorageClass(llvm::GlobalValue::DLLImportStorageClass);
+            else if (x->attrDLLExport)
+                func->setDLLStorageClass(llvm::GlobalValue::DLLExportStorageClass);
         }
         x->llvmFunc = func;
         llvm::CallingConv::ID callingConv = extFunc->llConv;
