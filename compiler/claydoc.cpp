@@ -116,8 +116,7 @@ int main(int argc, char **argv)
     }
 
 
-    bool whatever;
-    if (llvm::sys::fs::create_directories(outputDir, whatever) != 0) {
+    if (llvm::sys::fs::create_directories(outputDir)) {
          llvm::errs() << "cannot create output directory " << outputDir << "\n";
          return 4;
     }
@@ -125,34 +124,37 @@ int main(int argc, char **argv)
     DocState *state = new DocState;
     state->name = llvm::sys::path::filename(inputDir).str();
 
-    llvm::error_code ec;
-    for (llvm::sys::fs::recursive_directory_iterator it(inputDir, ec), ite; it != ite; it.increment(ec)) {
-        llvm::sys::fs::file_status status;
-        if (!it->status(status) && is_regular_file(status) && endsWith(it->path(), ".clay")) {
+    std::error_code ec;
+    for (llvm::sys::fs::recursive_directory_iterator it(inputDir, ec), ite; !ec && it != ite; it.increment(ec)) {
+        auto status = it->status();
+        if (status && is_regular_file(*status) && endsWith(it->path(), ".clay")) {
 
             std::string fqn;
 
-            llvm::sys::path::const_iterator word = llvm::sys::path::begin(it->path());
-            ++word;
-
-            llvm::sys::path::const_iterator worde = llvm::sys::path::end(it->path());
-            --worde;
-
+            auto parent = llvm::sys::path::parent_path(it->path());
+            auto word = llvm::sys::path::begin(parent);
+            auto worde = llvm::sys::path::end(parent);
+            if (word != worde)
+                ++word;
             for (; word != worde; ++word) {
-                fqn.append(*word);
+                fqn.append(word->data(), word->size());
                 fqn.append(".");
             }
 
             llvm::StringRef stemR = llvm::sys::path::stem(it->path());
             fqn.append(string(stemR.begin(), stemR.end()));
 
-            std::string fileName = it->path();
+            std::string fileName = it->path().str();
             llvm::errs() << "parsing " << fileName << "\n";
 
             docParseModule(fileName, state, fqn);
         }
     }
 
+    if (ec) {
+        llvm::errs() << "cannot read input directory " << inputDir << ": " << ec.message() << "\n";
+        return 4;
+    }
     emitHtmlIndex(outputDir, state);
 }
 
