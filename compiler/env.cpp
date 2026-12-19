@@ -113,19 +113,13 @@ static void getIntrinsicSymbols(ModulePtr module)
     assert(module->isIntrinsicsModule);
     module->publicSymbols.clear();
     module->allSymbols.clear();
-    static const char * const intrinsicNames[] = {
-        "",
-#define GET_INTRINSIC_NAME_TABLE
-#include "llvm/Intrinsics.gen"
-#undef GET_INTRINSIC_NAME_TABLE
-    };
     for (size_t idIter = llvm::Intrinsic::ID(1);
          idIter < llvm::Intrinsic::num_intrinsics;
          ++idIter)
     {
         llvm::Intrinsic::ID id = static_cast<llvm::Intrinsic::ID>(idIter);
         llvm::SmallString<64> identifier;
-        getIntrinsicIdentifier(&identifier, intrinsicNames[id]);
+        getIntrinsicIdentifier(&identifier, llvm::Intrinsic::getBaseName(id));
         module->publicSymbols[identifier].insert(
             new IntrinsicSymbol(module.ptr(), Identifier::get(identifier), id));
         module->allSymbols[identifier].insert(
