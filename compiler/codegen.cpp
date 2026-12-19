@@ -4555,6 +4555,8 @@ static void generateLLVMCtorsAndDtors() {
     llvm::Type *funcType = constructorsCtx->llvmFunc->getFunctionType();
     llvm::Type *funcPtrType = llvm::PointerType::getUnqual(funcType);
     fieldTypes.push_back(funcPtrType);
+    auto *dataType = llvm::PointerType::getUnqual(llvmContext());
+    fieldTypes.push_back(dataType);
     llvm::StructType *structType =
         llvm::StructType::get(llvmContext(), fieldTypes);
     llvm::ArrayType *arrayType = llvm::ArrayType::get(structType, 1);
@@ -4566,6 +4568,7 @@ static void generateLLVMCtorsAndDtors() {
                                llvm::APInt(32, llvm::StringRef("65535"), 10));
     structElems1.push_back(prio1);
     structElems1.push_back(constructorsCtx->llvmFunc);
+    structElems1.push_back(llvm::ConstantPointerNull::get(dataType));
     llvm::Constant *structVal1 = llvm::ConstantStruct::get(structType,
                                                            structElems1);
     vector<llvm::Constant*> arrayElems1;
@@ -4588,6 +4591,7 @@ static void generateLLVMCtorsAndDtors() {
                                    llvm::APInt(32, llvm::StringRef("65535"), 10));
         structElems2.push_back(prio2);
         structElems2.push_back(destructorsCtx->llvmFunc);
+        structElems2.push_back(llvm::ConstantPointerNull::get(dataType));
         llvm::Constant *structVal2 = llvm::ConstantStruct::get(structType,
                                                                structElems2);
         vector<llvm::Constant*> arrayElems2;
