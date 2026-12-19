@@ -926,7 +926,7 @@ llvm::Type *X86_64_ExternalTarget::llvmWordType(TypePtr type)
     llvm::ArrayRef<WordClass> wordClasses = getTypeClassification(type);
     assert(!wordClasses.empty());
 
-    llvm::StructType *llType = llvm::StructType::create(llvm::getGlobalContext(), "x86-64 " + typeName(type));
+    llvm::StructType *llType = llvm::StructType::create(llvmContext(), "x86-64 " + typeName(type));
     vector<llvm::Type*> llWordTypes;
     WordClass const *i = wordClasses.begin();
     size_t size = typeSize(type);
@@ -1138,7 +1138,7 @@ llvm::Type* Mips32_ExternalTarget::getLLVMWordType(TypePtr type,
     }
 
     llvm::StructType *llType = llvm::StructType::get(
-        llvm::getGlobalContext(), argList);
+        llvmContext(), argList);
 
     return llType;
 }

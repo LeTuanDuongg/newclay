@@ -89,6 +89,11 @@
 
 namespace clay {
 
+inline llvm::LLVMContext &llvmContext() {
+    static llvm::LLVMContext context;
+    return context;
+}
+
 template<bool Cond> struct StaticAssertChecker;
 template<> struct StaticAssertChecker<true> { typedef int type; };
 template<> struct StaticAssertChecker<false> { };
