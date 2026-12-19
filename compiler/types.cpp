@@ -1,3 +1,4 @@
+#include <optional>
 #include "clay.hpp"
 #include "types.hpp"
 #include "evaluator.hpp"
@@ -82,7 +83,7 @@ static size_t llTypeSize(llvm::Type *llt) {
 }
 
 static size_t llTypeAlignment(llvm::Type *llt) {
-    return (size_t)llvmDataLayout->getABITypeAlignment(llt);
+    return llvmDataLayout->getABITypeAlign(llt).value();
 }
 
 static size_t debugTypeSize(llvm::Type *llt) {
@@ -1109,33 +1110,30 @@ static void declareLLVMType(TypePtr t) {
     case BOOL_TYPE : {
         t->llType = llvmIntType(1);
         if (llvmDIBuilder != NULL)
-            t->debugInfo = (llvm::MDNode*)llvmDIBuilder->createBasicType(
+            t->debugInfo.reset(llvmDIBuilder->createBasicType(
                 typeName(t),
                 debugTypeSize(t->llType),
-                debugTypeAlignment(t->llType),
-                llvm::dwarf::DW_ATE_boolean);
+                llvm::dwarf::DW_ATE_boolean));
         break;
     }
     case INTEGER_TYPE : {
         IntegerType *x = (IntegerType *)t.ptr();
         t->llType = llvmIntType(x->bits);
         if (llvmDIBuilder != NULL)
-            t->debugInfo = (llvm::MDNode*)llvmDIBuilder->createBasicType(
+            t->debugInfo.reset(llvmDIBuilder->createBasicType(
                 typeName(t),
                 debugTypeSize(t->llType),
-                debugTypeAlignment(t->llType),
-                x->isSigned ? llvm::dwarf::DW_ATE_signed : llvm::dwarf::DW_ATE_unsigned);
+                x->isSigned ? llvm::dwarf::DW_ATE_signed : llvm::dwarf::DW_ATE_unsigned));
         break;
     }
     case FLOAT_TYPE : {
         FloatType *x = (FloatType *)t.ptr();
         t->llType = llvmFloatType(x->bits);
         if (llvmDIBuilder != NULL)
-            t->debugInfo = (llvm::MDNode*)llvmDIBuilder->createBasicType(
+            t->debugInfo.reset(llvmDIBuilder->createBasicType(
                 typeName(t),
                 debugTypeSize(t->llType),
-                debugTypeAlignment(t->llType),
-                x->isImaginary ? llvm::dwarf::DW_ATE_imaginary_float : llvm::dwarf::DW_ATE_float);
+                x->isImaginary ? llvm::dwarf::DW_ATE_imaginary_float : llvm::dwarf::DW_ATE_float));
         break;
     }
     case COMPLEX_TYPE : {
@@ -1146,11 +1144,10 @@ static void declareLLVMType(TypePtr t) {
         llTypes.push_back(llvmType(imagT));
         t->llType = llvm::StructType::create(llvmContext(), llTypes, typeName(t));
         if (llvmDIBuilder != NULL) {
-            t->debugInfo = (llvm::MDNode*)llvmDIBuilder->createBasicType(
+            t->debugInfo.reset(llvmDIBuilder->createBasicType(
                 typeName(t),
                 debugTypeSize(t->llType),
-                debugTypeAlignment(t->llType),
-                llvm::dwarf::DW_ATE_complex_float);
+                llvm::dwarf::DW_ATE_complex_float));
         }
         break;
     }
@@ -1158,11 +1155,11 @@ static void declareLLVMType(TypePtr t) {
         PointerType *x = (PointerType *)t.ptr();
         t->llType = llvmPointerType(x->pointeeType);
         if (llvmDIBuilder != NULL)
-            t->debugInfo = (llvm::MDNode*)llvmDIBuilder->createPointerType(
+            t->debugInfo.reset(llvmDIBuilder->createPointerType(
                 llvmTypeDebugInfo(x->pointeeType),
                 debugTypeSize(t->llType),
                 debugTypeAlignment(t->llType),
-                typeName(t));
+                std::nullopt, typeName(t)));
         break;
     }
     case CODE_POINTER_TYPE : {
@@ -1181,19 +1178,19 @@ static void declareLLVMType(TypePtr t) {
             llvm::FunctionType::get(exceptionReturnType(), llArgTypes, false);
         t->llType = llvm::PointerType::getUnqual(llFuncType);
         if (llvmDIBuilder != NULL) {
-            vector<llvm::Value*> debugParamTypes;
+            vector<llvm::Metadata*> debugParamTypes;
             debugParamTypes.push_back(llvmVoidTypeDebugInfo());
             for (size_t i = 0; i < x->argTypes.size(); ++i) {
-                llvm::DIType argType = llvmTypeDebugInfo(x->argTypes[i]);
-                llvm::DIType argRefType
+                llvm::DIType *argType = llvmTypeDebugInfo(x->argTypes[i]);
+                llvm::DIType *argRefType
                     = llvmDIBuilder->createReferenceType(
                         llvm::dwarf::DW_TAG_reference_type,
                         argType);
                 debugParamTypes.push_back(argRefType);
             }
             for (size_t i = 0; i < x->returnTypes.size(); ++i) {
-                llvm::DIType returnType = llvmTypeDebugInfo(x->returnTypes[i]);
-                llvm::DIType returnRefType = x->returnIsRef[i]
+                llvm::DIType *returnType = llvmTypeDebugInfo(x->returnTypes[i]);
+                llvm::DIType *returnRefType = x->returnIsRef[i]
                     ? llvmDIBuilder->createReferenceType(
                         llvm::dwarf::DW_TAG_reference_type,
                         llvmDIBuilder->createReferenceType(
@@ -1206,18 +1203,14 @@ static void declareLLVMType(TypePtr t) {
                 debugParamTypes.push_back(returnRefType);
             }
 
-            llvm::DIArray debugParamArray = llvmDIBuilder->getOrCreateArray(
-                llvm::makeArrayRef(debugParamTypes));
+            auto *pointeeType = llvmDIBuilder->createSubroutineType(
+                llvmDIBuilder->getOrCreateTypeArray(debugParamTypes));
 
-            llvm::DIType pointeeType = llvmDIBuilder->createSubroutineType(
-                nullptr,
-                debugParamArray);
-
-            t->debugInfo = (llvm::MDNode*)llvmDIBuilder->createPointerType(
+            t->debugInfo.reset(llvmDIBuilder->createPointerType(
                 pointeeType,
                 debugTypeSize(t->llType),
                 debugTypeAlignment(t->llType),
-                typeName(t));
+                std::nullopt, typeName(t)));
         }
         break;
     }
@@ -1244,7 +1237,7 @@ static void declareLLVMType(TypePtr t) {
         }
 
         if (llvmDIBuilder != NULL) {
-            llvm::SmallVector<llvm::Value*,16> debugParamTypes;
+            llvm::SmallVector<llvm::Metadata*,16> debugParamTypes;
             debugParamTypes.push_back(x->returnType == NULL
                 ? llvmVoidTypeDebugInfo()
                 : llvmTypeDebugInfo(x->returnType));
@@ -1253,17 +1246,14 @@ static void declareLLVMType(TypePtr t) {
                 debugParamTypes.push_back(llvmTypeDebugInfo(x->argTypes[i]));
             }
 
-            llvm::DIArray debugParamArray = llvmDIBuilder->getOrCreateArray(debugParamTypes);
+            auto *pointeeType = llvmDIBuilder->createSubroutineType(
+                llvmDIBuilder->getOrCreateTypeArray(debugParamTypes));
 
-            llvm::DIType pointeeType = llvmDIBuilder->createSubroutineType(
-                nullptr,
-                debugParamArray);
-
-            t->debugInfo = (llvm::MDNode*)llvmDIBuilder->createPointerType(
+            t->debugInfo.reset(llvmDIBuilder->createPointerType(
                 pointeeType,
                 debugTypeSize(t->llType),
                 debugTypeAlignment(t->llType),
-                typeName(t));
+                std::nullopt, typeName(t)));
         }
 
         break;
@@ -1333,11 +1323,10 @@ static void declareLLVMType(TypePtr t) {
     case STATIC_TYPE : {
         t->llType = llvmStaticType();
         if (llvmDIBuilder != NULL)
-            t->debugInfo = (llvm::MDNode*)llvmDIBuilder->createBasicType(
+            t->debugInfo.reset(llvmDIBuilder->createBasicType(
                 typeName(t),
                 debugTypeSize(t->llType),
-                debugTypeAlignment(t->llType),
-                llvm::dwarf::DW_ATE_signed);
+                llvm::dwarf::DW_ATE_signed));
         break;
     }
     case ENUM_TYPE : {
@@ -1476,7 +1465,7 @@ static void defineLLVMType(TypePtr t) {
         size_t maxSize = 0;
         for (size_t i = 0; i < x->memberTypes.size(); ++i) {
             llvm::Type *llt = llvmType(x->memberTypes[i]);
-            size_t align = (size_t)llvmDataLayout->getABITypeAlignment(llt);
+            size_t align = llvmDataLayout->getABITypeAlign(llt).value();
             size_t size = (size_t)llvmDataLayout->getTypeAllocSize(llt);
             if (align > maxAlign) {
                 maxAlign = align;
