@@ -1575,11 +1575,11 @@ void codegenExternalProcedure(ExternalProcedurePtr x, bool codegenBody)
         x->llvmFunc = func;
         llvm::CallingConv::ID callingConv = extFunc->llConv;
         x->llvmFunc->setCallingConv(callingConv);
-        for (vector< pair<unsigned, llvm::Attributes> >::iterator
+        for (vector< pair<unsigned, llvm::Attribute> >::iterator
              attr = extFunc->attrs.begin();
              attr != extFunc->attrs.end();
              ++attr)
-            func->addAttribute(attr->first, attr->second);
+            func->addAttributeAtIndex(attr->first, attr->second);
 
         if (llvmDIBuilder != NULL) {
             file = getDebugLineCol(x->location, line, column);
@@ -2929,20 +2929,20 @@ void codegenCodeBody(InvokeEntry* entry)
     switch(entry->isInline){
     case INLINE : 
         if(inlineEnabled())
-        llFunc->addFnAttr(llvm::Attributes::InlineHint);
+        llFunc->addFnAttr(llvm::Attribute::InlineHint);
         break;
     case NEVER_INLINE :
-        llFunc->addFnAttr(llvm::Attributes::NoInline);
+        llFunc->addFnAttr(llvm::Attribute::NoInline);
         break;
     default:
         break;
     }
 
     for (unsigned i = 1; i <= llArgTypes.size(); ++i) {
-        llvm::Attributes attrs = llvm::Attributes::get(
+        llvm::Attribute attrs = llvm::Attribute::get(
             llFunc->getContext(),
-            llvm::Attributes::NoAlias);
-        llFunc->addAttribute(i, attrs);
+            llvm::Attribute::NoAlias);
+        llFunc->addAttributeAtIndex(i, attrs);
     }
 
     entry->llvmFunc = llFunc;

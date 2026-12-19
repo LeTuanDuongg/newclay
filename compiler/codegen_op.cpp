@@ -533,11 +533,11 @@ static void codegenCWrapper(InvokeEntry* entry, CallingConv cc)
                                llvm::Function::InternalLinkage,
                                ccName + callableName,
                                llvmModule);
-    for (vector< pair<unsigned, llvm::Attributes> >::const_iterator
+    for (vector< pair<unsigned, llvm::Attribute> >::const_iterator
          attr = extFunc->attrs.begin();
          attr != extFunc->attrs.end();
          ++attr)
-        llCWrapper->addAttribute(attr->first, attr->second);
+        llCWrapper->addAttributeAtIndex(attr->first, attr->second);
 
     llCWrapper->setCallingConv(extFunc->llConv);
 
@@ -630,11 +630,11 @@ static void codegenCallCCode(CCodePointerTypePtr t,
         ctx->builder->CreateCall(llCastCallable, llvm::makeArrayRef(llArgs));
     llvm::CallingConv::ID callingConv = extFunc->llConv;
     callInst->setCallingConv(callingConv);
-    for (vector< pair<unsigned, llvm::Attributes> >::iterator
+    for (vector< pair<unsigned, llvm::Attribute> >::iterator
          attr = extFunc->attrs.begin();
          attr != extFunc->attrs.end();
          ++attr)
-        callInst->addAttribute(attr->first, attr->second);
+        callInst->addAttributeAtIndex(attr->first, attr->second);
 
     llvm::Value *llRet = callInst;
     extFunc->storeReturnValue(extFunc->retInfo, llRet, ctx, out);

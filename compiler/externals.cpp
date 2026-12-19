@@ -263,12 +263,12 @@ struct LLVMExternalTarget : public ExternalTarget {
 
     ExtArgInfo pushReturnType(
         CallingConv conv, TypePtr type,
-        vector< pair<unsigned, llvm::Attributes> > &llAttrs,
+        vector< pair<unsigned, llvm::Attribute> > &llAttrs,
         unsigned &attrPos);
 
     ExtArgInfo pushArgumentType(
         CallingConv conv, TypePtr type,
-        vector< pair<unsigned, llvm::Attributes> > &llAttrs,
+        vector< pair<unsigned, llvm::Attribute> > &llAttrs,
         unsigned &argPos, bool varArg);
 
     virtual llvm::CallingConv::ID callingConvention(CallingConv conv) {
@@ -305,15 +305,14 @@ void LLVMExternalTarget::computeInfo(ExternalFunction *f) {
 
 ExtArgInfo LLVMExternalTarget::pushReturnType(
     CallingConv conv, TypePtr type,
-    vector< pair<unsigned, llvm::Attributes> > &llAttrs,
+    vector< pair<unsigned, llvm::Attribute> > &llAttrs,
     unsigned &attrPos)
 {
     if (type == NULL)
         return ExtArgInfo::getDirect();
     else if (typeReturnsBySretPointer(conv, type)) {
-        llvm::Attributes attrs = llvm::Attributes::get(
-            llvm::getGlobalContext(),
-            llvm::Attributes::StructRet);
+        llvm::Attribute attrs = llvm::Attribute::getWithStructRetType(
+            llvmType(type)->getContext(), llvmType(type));
         llAttrs.push_back(make_pair(attrPos++, attrs));
         return ExtArgInfo::getIndirect();
     } else {
@@ -327,13 +326,12 @@ ExtArgInfo LLVMExternalTarget::pushReturnType(
 
 ExtArgInfo LLVMExternalTarget::pushArgumentType(
     CallingConv conv, TypePtr type,
-    vector< pair<unsigned, llvm::Attributes> > &llAttrs,
+    vector< pair<unsigned, llvm::Attribute> > &llAttrs,
     unsigned &attrPos, bool varArg)
 {
     if (typePassesByByvalPointer(conv, type, varArg)) {
-        llvm::Attributes attrs = llvm::Attributes::get(
-            llvm::getGlobalContext(),
-            llvm::Attributes::ByVal);
+        llvm::Attribute attrs = llvm::Attribute::getWithByValType(
+            llvmType(type)->getContext(), llvmType(type));
         llAttrs.push_back(make_pair(attrPos++, attrs));
         return ExtArgInfo::getIndirect();
     } else {
@@ -1071,11 +1069,11 @@ struct Mips32_ExternalTarget : public ExternalTarget {
     }
 
     void addAttrs(
-        vector< pair<unsigned, llvm::Attributes> > &attrs,
-        unsigned &pos, llvm::Attributes::AttrVal val)
+        vector< pair<unsigned, llvm::Attribute> > &attrs,
+        unsigned &pos, llvm::Attribute::AttrKind val, TypePtr type)
     {
         attrs.push_back(make_pair(
-            pos++, llvm::Attributes::get(llvm::getGlobalContext(), val)));
+            pos++, llvm::Attribute::get(llvmType(type)->getContext(), val, llvmType(type))));
     }
 
     virtual void computeInfo(ExternalFunction *f) {
@@ -1085,7 +1083,7 @@ struct Mips32_ExternalTarget : public ExternalTarget {
         unsigned attrPos = 1;
         bool sret = f->retInfo.ext.isIndirect();
         if (sret)
-            addAttrs(f->attrs, attrPos, llvm::Attributes::StructRet);
+            addAttrs(f->attrs, attrPos, llvm::Attribute::StructRet, f->retInfo.type);
 
         size_t offset = sret ? minABIAlign : 0;
         for (vector<ExternalFunction::ArgInfo>::iterator
@@ -1094,7 +1092,7 @@ struct Mips32_ExternalTarget : public ExternalTarget {
         {
             it->ext = classifyArgumentType(it->type, offset);
             if (it->ext.isIndirect())
-                addAttrs(f->attrs, attrPos, llvm::Attributes::ByVal);
+                addAttrs(f->attrs, attrPos, llvm::Attribute::ByVal, it->type);
         }
     }
 };
