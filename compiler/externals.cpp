@@ -950,21 +950,21 @@ llvm::Type *X86_64_ExternalTarget::llvmWordType(TypePtr type)
             // 8-byte int vectors are allocated to MMX registers, so always generate
             // a <float x n> vector for 64-bit SSE words.
             if (vectorRun == 1)
-                llWordTypes.push_back(llvm::VectorType::get(llvmFloatType(64), vectorRun));
+                llWordTypes.push_back(llvm::FixedVectorType::get(llvmFloatType(64), vectorRun));
             else
-                llWordTypes.push_back(llvm::VectorType::get(llvmIntType(64), vectorRun));
+                llWordTypes.push_back(llvm::FixedVectorType::get(llvmIntType(64), vectorRun));
             break;
         }
         case SSE_FLOAT_VECTOR: {
             unsigned vectorRun = 0;
             do { ++vectorRun; ++i; } while (i != wordClasses.end() && *i == SSEUP);
-            llWordTypes.push_back(llvm::VectorType::get(llvmFloatType(32), vectorRun*2));
+            llWordTypes.push_back(llvm::FixedVectorType::get(llvmFloatType(32), vectorRun*2));
             break;
         }
         case SSE_DOUBLE_VECTOR: {
             unsigned vectorRun = 0;
             do { ++vectorRun; ++i; } while (i != wordClasses.end() && *i == SSEUP);
-            llWordTypes.push_back(llvm::VectorType::get(llvmFloatType(64), vectorRun));
+            llWordTypes.push_back(llvm::FixedVectorType::get(llvmFloatType(64), vectorRun));
             break;
         }
         case SSE_FLOAT_SCALAR:
@@ -1203,9 +1203,7 @@ void initExternalTarget(string targetString)
 {
     llvm::Triple target(targetString);
     if (target.getArch() == llvm::Triple::x86_64
-        && target.getOS() != llvm::Triple::Win32
-        && target.getOS() != llvm::Triple::MinGW32
-        && target.getOS() != llvm::Triple::Cygwin)
+        && !target.isOSWindows())
     {
         externalTarget = new X86_64_ExternalTarget(target);
     } else if (target.getArch() == llvm::Triple::x86
