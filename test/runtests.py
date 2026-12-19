@@ -1,4 +1,4 @@
-#!/usr/bin/env python2.7
+#!/usr/bin/env python3
 
 import re
 import os
@@ -9,12 +9,12 @@ import signal
 import sys
 import difflib
 import argparse
-from StringIO import StringIO
+from io import StringIO
 from subprocess import Popen, PIPE, call
 from multiprocessing import Pool, cpu_count
 import time
 import tempfile
-import ConfigParser
+import configparser
 
 
 #
@@ -64,7 +64,7 @@ def getClayCompiler(opt) :
     if not os.path.exists(compiler) :
         compiler = which(clayexe)
         if compiler is None:
-            print "could not find the clay compiler"
+            print("could not find the clay compiler")
             sys.exit(1)
     return compiler
 
@@ -75,32 +75,32 @@ def getClayCompiler(opt) :
 #
 
 def getClayPlatform(opt):
-    with tempfile.NamedTemporaryFile(suffix='.clay', delete=False) as platformclay:
-        print >>platformclay, 'import core.platform.(OSString, OSFamilyString, CPUString, CPUBits);'
-        print >>platformclay, 'import printer.(println);'
-        print >>platformclay, 'main() {'
-        print >>platformclay, '    println("[Target]");'
-        print >>platformclay, '    println("platform: ", OSString);'
-        print >>platformclay, '    println("platform-family: ", OSFamilyString);'
-        print >>platformclay, '    println("architecture: ", CPUString);'
-        print >>platformclay, '    println("bits: ", CPUBits);'
-        print >>platformclay, '    return 0;'
-        print >>platformclay, '}'
+    with tempfile.NamedTemporaryFile(mode='w', suffix='.clay', delete=False) as platformclay:
+        print('import core.platform.(OSString, OSFamilyString, CPUString, CPUBits);', file=platformclay)
+        print('import printer.(println);', file=platformclay)
+        print('main() {', file=platformclay)
+        print('    println("[Target]");', file=platformclay)
+        print('    println("platform: ", OSString);', file=platformclay)
+        print('    println("platform-family: ", OSFamilyString);', file=platformclay)
+        print('    println("architecture: ", CPUString);', file=platformclay)
+        print('    println("bits: ", CPUBits);', file=platformclay)
+        print('    return 0;', file=platformclay)
+        print('}', file=platformclay)
         platformclay.close()
 
         commandline = [opt.clayCompiler] + opt.testBuildFlags + ['-o', 'test.exe', platformclay.name]
         returncode = call(commandline)
         if returncode != 0:
-            print "could not build an executable with", " ".join(commandline)
+            print("could not build an executable with", " ".join(commandline))
             sys.exit(1)
 
-        process = Popen(["./test.exe"], stdout=PIPE)
-        config = ConfigParser.ConfigParser()
-        config.readfp(process.stdout)
+        process = Popen(["./test.exe"], stdout=PIPE, text=True)
+        config = configparser.ConfigParser()
+        config.read_file(process.stdout)
 
         process.communicate()
         if process.returncode != 0:
-            print "executable failed with exit code", process.returncode, "built with", opt.clayCompiler, opt.testBuildFlags
+            print("executable failed with exit code", process.returncode, "built with", opt.clayCompiler, opt.testBuildFlags)
 
         return (
             config.get('Target', 'platform'),
@@ -160,7 +160,7 @@ class RefText(object):
 
     @staticmethod
     def load(name, path):
-        text = open(path).read().replace('\r', '')
+        text = open(path, errors='surrogateescape').read().replace('\r', '')
         return RefText(name=name, text=text)
 
     @staticmethod
@@ -307,11 +307,11 @@ class TestCase(object):
                 self.testLogBuffer.write(errcompare)
                 return "err.txt mismatch"
             else:
-                raise Exception, "impossible"
+                raise Exception("impossible")
 
     def run(self):
         self.testLogBuffer = StringIO()
-        print >>self.testLogBuffer
+        print(file=self.testLogBuffer)
         self.testLogBuffer.write("[%s]\n" % self.name())
         os.chdir(self.path)
         self.pre_build()
@@ -330,7 +330,7 @@ class TestCase(object):
     def runtest(self):
         outfilename = "test.exe"
         outfilename = os.path.join(".", outfilename)
-        process = Popen(self.cmdline(self.opt.clayCompiler), stdout=PIPE, stderr=PIPE)
+        process = Popen(self.cmdline(self.opt.clayCompiler), stdout=PIPE, stderr=PIPE, text=True, errors='surrogateescape')
         compilerout, compilererr = process.communicate()
         if process.returncode != 0 :
             return "", "%s\n%s" % (compilerout, compilererr), "compiler error"
@@ -339,7 +339,7 @@ class TestCase(object):
         else:
             commandline = [sys.executable, self.runscript, outfilename] + self.opt.testBuildFlags
 
-        process = Popen(commandline, stdout=PIPE, stderr=PIPE)
+        process = Popen(commandline, stdout=PIPE, stderr=PIPE, text=True, errors='surrogateescape')
         resultout, resulterr = process.communicate()
         self.removefile(outfilename)
         return resultout, resulterr, process.returncode
@@ -420,26 +420,26 @@ def runTests(opt):
     succeeded = []
     failed = []
     disabled = []
-    logfile = open(opt.testLogFile, 'w')
+    logfile = open(opt.testLogFile, 'w', errors='backslashreplace')
     try:
-        print "[TargetPlatform]"
+        print("[TargetPlatform]")
         platform, family, arch, bits = opt.clayPlatform
-        print "platform:", platform
-        print "cpu:", arch
-        print "bits:", bits
-        print
-        print "[Compiler]"
-        print "exe:", opt.clayCompiler
-        print
-        print "[Tests]"
+        print("platform:", platform)
+        print("cpu:", arch)
+        print("bits:", bits)
+        print()
+        print("[Compiler]")
+        print("exe:", opt.clayCompiler)
+        print()
+        print("[Tests]")
         for test in testcases:
             startTime = time.time()
-            res, log = results.next()
+            res, log = next(results)
             endTime = time.time()
             if res != "ok" and res != "disabled":
                 logfile.write(log)
             logfile.flush()
-            print "%s: %s (%fs)" % (test.name(), res, (endTime - startTime))
+            print("%s: %s (%fs)" % (test.name(), res, (endTime - startTime)))
             if res == "disabled":
                 disabled.append(test.name())
             elif res != "ok":
@@ -447,24 +447,26 @@ def runTests(opt):
             else:
                 succeeded.append(test.name())
     except KeyboardInterrupt:
-        print "\nInterrupted!"
+        print("\nInterrupted!")
         if pool:
             pool.terminate()
+        raise
 
     if failed:
-        print
-        print "[Failed]\n",
-        print "\n".join(failed)
+        print()
+        print("[Failed]\n", end='')
+        print("\n".join(failed))
 
-    print
-    print "[Summary]"
-    print "Passed: %d" % len(succeeded)
+    print()
+    print("[Summary]")
+    print("Passed: %d" % len(succeeded))
     if disabled:
-        print "Disabled: %d" % len(disabled)
+        print("Disabled: %d" % len(disabled))
     if failed:
-        print "Failed: %d" % len(failed)
+        print("Failed: %d" % len(failed))
     logfile.flush()
-    print "\n# Test log written to " + opt.testLogFile
+    print("\n# Test log written to " + opt.testLogFile)
+    return bool(failed)
 
 def main() :
     opt = TestOptions()
@@ -529,16 +531,17 @@ def main() :
 
     startTime = time.time()
     opt.clayPlatform = getClayPlatform(opt)
-    runTests(opt)
+    failed = runTests(opt)
     for f in opt.cleanUpLater:
         try:
             os.unlink(f)
         except OSError:
-            print "warning: unable to clean up temporary file", f
+            print("warning: unable to clean up temporary file", f)
     endTime = time.time()
-    print
-    print "time-taken-seconds: %f" % (endTime - startTime)
+    print()
+    print("time-taken-seconds: %f" % (endTime - startTime))
+    return failed
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
