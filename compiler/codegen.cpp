@@ -1437,7 +1437,7 @@ void codegenGVarInstance(GVarInstancePtr x)
         initializer, symbolStr.str());
     if (llvmDIBuilder != NULL) {
         unsigned line, column;
-        llvm::DIFile file = getDebugLineCol(x->gvar->location, line, column);
+        llvm::DIFile *file = getDebugLineCol(x->gvar->location, line, column);
         x->debugInfo = (llvm::MDNode*)llvmDIBuilder->createGlobalVariable(
             nameStr.str(),
             file,
@@ -1497,7 +1497,7 @@ void codegenExternalVariable(ExternalVariablePtr x)
             linkage, NULL, x->name->str.str());
     if (llvmDIBuilder != NULL) {
         unsigned line, column;
-        llvm::DIFile file = getDebugLineCol(x->location, line, column);
+        llvm::DIFile *file = getDebugLineCol(x->location, line, column);
         x->debugInfo = (llvm::MDNode*)llvmDIBuilder->createGlobalVariable(
             x->name->str,
             file,
@@ -1562,7 +1562,7 @@ void codegenExternalProcedure(ExternalProcedurePtr x, bool codegenBody)
         llvmFuncName.append(x->name->str.begin(), x->name->str.end());
     }
     
-    llvm::DIFile file(NULL);
+    llvm::DIFile *file = NULL;
     unsigned line = 0, column = 0;
     if (x->llvmFunc == NULL) {
         llvm::Function *func = llvmModule->getFunction(llvmFuncName);
@@ -1642,7 +1642,7 @@ void codegenExternalProcedure(ExternalProcedurePtr x, bool codegenBody)
     ctx.builder.reset(new llvm::IRBuilder<>(codeBlock));
 
     if (llvmDIBuilder != NULL) {
-        llvm::DebugLoc debugLoc = llvm::DebugLoc::get(line, column, x->getDebugInfo());
+        llvm::DebugLoc debugLoc = makeDebugLoc(line, column, x->getDebugInfo());
         ctx.initBuilder->SetCurrentDebugLocation(debugLoc);
         ctx.builder->SetCurrentDebugLocation(debugLoc);
     }
@@ -1664,7 +1664,7 @@ void codegenExternalProcedure(ExternalProcedurePtr x, bool codegenBody)
         if (llvmDIBuilder != NULL) {
             unsigned line, column;
             Location argLocation = arg->location;
-            llvm::DIFile file = getDebugLineCol(argLocation, line, column);
+            llvm::DIFile *file = getDebugLineCol(argLocation, line, column);
             llvm::DIVariable debugVar = llvmDIBuilder->createLocalVariable(
                 llvm::dwarf::DW_TAG_arg_variable, // tag
                 x->getDebugInfo(), // scope
@@ -2950,7 +2950,7 @@ void codegenCodeBody(InvokeEntry* entry)
     CodegenContext ctx(entry->llvmFunc);
 
     unsigned line, column;
-    llvm::DIFile file;
+    llvm::DIFile *file = NULL;
     if (llvmDIBuilder != NULL) {
         file = getDebugLineCol(entry->origCode->location, line, column);
 
@@ -3017,7 +3017,7 @@ void codegenCodeBody(InvokeEntry* entry)
     ctx.builder.reset(new llvm::IRBuilder<>(codeBlock));
 
     if (llvmDIBuilder != NULL) {
-        llvm::DebugLoc debugLoc = llvm::DebugLoc::get(line, column, entry->getDebugInfo());
+        llvm::DebugLoc debugLoc = makeDebugLoc(line, column, entry->getDebugInfo());
         ctx.initBuilder->SetCurrentDebugLocation(debugLoc);
         ctx.builder->SetCurrentDebugLocation(debugLoc);
     }
@@ -3037,8 +3037,8 @@ void codegenCodeBody(InvokeEntry* entry)
         if (llvmDIBuilder != NULL) {
             unsigned line, column;
             Location argLocation = entry->origCode->formalArgs[i]->location;
-            llvm::DIFile file = getDebugLineCol(argLocation, line, column);
-            llvm::DebugLoc debugLoc = llvm::DebugLoc::get(line, column, entry->getDebugInfo());
+            llvm::DIFile *file = getDebugLineCol(argLocation, line, column);
+            llvm::DebugLoc debugLoc = makeDebugLoc(line, column, entry->getDebugInfo());
             llvm::DIVariable debugVar = llvmDIBuilder->createLocalVariable(
                 llvm::dwarf::DW_TAG_arg_variable, // tag
                 entry->getDebugInfo(), // scope
@@ -3068,7 +3068,7 @@ void codegenCodeBody(InvokeEntry* entry)
 
         unsigned line, column;
         Location argLocation = entry->origCode->formalArgs[entry->varArgPosition]->location;
-        llvm::DIFile file = getDebugLineCol(argLocation, line, column);
+        llvm::DIFile *file = getDebugLineCol(argLocation, line, column);
         unsigned j = 0;
         for (; j < entry->varArgTypes.size(); ++j, ++ai, ++argNo) {
             llvm::Argument *llArgValue = &(*ai);
@@ -3080,7 +3080,7 @@ void codegenCodeBody(InvokeEntry* entry)
             varArgs->add(cvalue);
 
             if (llvmDIBuilder != NULL) {
-                llvm::DebugLoc debugLoc = llvm::DebugLoc::get(line, column, entry->getDebugInfo());
+                llvm::DebugLoc debugLoc = makeDebugLoc(line, column, entry->getDebugInfo());
                 llvm::DIVariable debugVar = llvmDIBuilder->createLocalVariable(
                     llvm::dwarf::DW_TAG_arg_variable, // tag
                     entry->getDebugInfo(), // scope
@@ -3113,8 +3113,8 @@ void codegenCodeBody(InvokeEntry* entry)
             if (llvmDIBuilder != NULL) {
                 unsigned line, column;
                 Location argLocation = entry->origCode->formalArgs[i]->location;
-                llvm::DIFile file = getDebugLineCol(argLocation, line, column);
-                llvm::DebugLoc debugLoc = llvm::DebugLoc::get(line, column, entry->getDebugInfo());
+                llvm::DIFile *file = getDebugLineCol(argLocation, line, column);
+                llvm::DebugLoc debugLoc = makeDebugLoc(line, column, entry->getDebugInfo());
                 llvm::DIVariable debugVar = llvmDIBuilder->createLocalVariable(
                     llvm::dwarf::DW_TAG_arg_variable, // tag
                     entry->getDebugInfo(), // scope
@@ -3173,8 +3173,8 @@ void codegenCodeBody(InvokeEntry* entry)
             if (rspec->name != NULL && llvmDIBuilder != NULL) {
                 unsigned line, column;
                 Location argLocation = rspec->location;
-                llvm::DIFile file = getDebugLineCol(argLocation, line, column);
-                llvm::DebugLoc debugLoc = llvm::DebugLoc::get(line, column, entry->getDebugInfo());
+                llvm::DIFile *file = getDebugLineCol(argLocation, line, column);
+                llvm::DebugLoc debugLoc = makeDebugLoc(line, column, entry->getDebugInfo());
                 llvm::DIVariable debugVar = llvmDIBuilder->createLocalVariable(
                     llvm::dwarf::DW_TAG_return_variable, // tag
                     entry->getDebugInfo(), // scope
@@ -3550,9 +3550,9 @@ static EnvPtr codegenStatementExpressionStatements(llvm::ArrayRef<StatementPtr> 
 static size_t codegenBeginScope(StatementPtr scopeStmt, CodegenContext* ctx)
 {
     if (llvmDIBuilder != NULL) {
-        llvm::DILexicalBlock outerScope = ctx->getDebugScope();
+        llvm::DILexicalBlock *outerScope = ctx->getDebugScope();
         unsigned line, column;
-        llvm::DIFile file = getDebugLineCol(scopeStmt->location, line, column);
+        llvm::DIFile *file = getDebugLineCol(scopeStmt->location, line, column);
         ctx->pushDebugScope(llvmDIBuilder->createLexicalBlock(
             outerScope,
             file,
@@ -4150,7 +4150,7 @@ llvm::SmallString<16> getBindingVariableName(BindingPtr x, unsigned i)
 EnvPtr codegenBinding(BindingPtr x, EnvPtr env, CodegenContext* ctx)
 {
     unsigned line, column;
-    llvm::DIFile file;
+    llvm::DIFile *file = NULL;
     if (llvmDIBuilder != NULL) {
         DebugLocationContext loc(x->location, ctx);
         getDebugLineCol(x->location, line, column);
@@ -4170,7 +4170,7 @@ EnvPtr codegenBinding(BindingPtr x, EnvPtr env, CodegenContext* ctx)
             CValuePtr cv = codegenAllocNewValue(mpv->values[i].type, ctx);
             mcv->add(cv);
             if (llvmDIBuilder != NULL) {
-                llvm::DILexicalBlock debugBlock = ctx->getDebugScope();
+                llvm::DILexicalBlock *debugBlock = ctx->getDebugScope();
                 llvm::DIVariable debugVar = llvmDIBuilder->createLocalVariable(
                     llvm::dwarf::DW_TAG_auto_variable, // tag
                     debugBlock, // scope
@@ -4239,7 +4239,7 @@ EnvPtr codegenBinding(BindingPtr x, EnvPtr env, CodegenContext* ctx)
             CValuePtr cvRef = codegenAllocNewValue(ptrType, ctx);
             mcv->add(cvRef);
             if (llvmDIBuilder != NULL) {
-                llvm::DILexicalBlock debugBlock = ctx->getDebugScope();
+                llvm::DILexicalBlock *debugBlock = ctx->getDebugScope();
                 llvm::DIVariable debugVar = llvmDIBuilder->createLocalVariable(
                     llvm::dwarf::DW_TAG_auto_variable, // tag
                     debugBlock, // scope
@@ -4312,7 +4312,7 @@ EnvPtr codegenBinding(BindingPtr x, EnvPtr env, CodegenContext* ctx)
             }
             mcv->add(cv);
             if (llvmDIBuilder != NULL) {
-                llvm::DILexicalBlock debugBlock = ctx->getDebugScope();
+                llvm::DILexicalBlock *debugBlock = ctx->getDebugScope();
                 llvm::DIType debugType = llvmTypeDebugInfo(pv.type);
                 llvm::DIVariable debugVar = llvmDIBuilder->createLocalVariable(
                     llvm::dwarf::DW_TAG_auto_variable, // tag

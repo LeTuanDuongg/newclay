@@ -124,7 +124,7 @@ struct ValueStackEntry {
 
 struct CodegenContext {
     llvm::Function *llvmFunc;
-    vector<llvm::TrackingVH<llvm::MDNode> > debugScope;
+    vector<llvm::TrackingMDNodeRef> debugScope;
     std::unique_ptr<llvm::IRBuilder<> > initBuilder;
     std::unique_ptr<llvm::IRBuilder<> > builder;
 
@@ -166,20 +166,26 @@ struct CodegenContext {
     {
     }
 
-    llvm::DILexicalBlock getDebugScope() {
+    llvm::DILexicalBlock *getDebugScope() {
         if (debugScope.empty())
-            return llvm::DILexicalBlock(NULL);
+            return nullptr;
         else
-            return llvm::DILexicalBlock(debugScope.back());
+            return llvm::dyn_cast_or_null<llvm::DILexicalBlock>(debugScope.back().get());
     }
 
-    void pushDebugScope(llvm::DILexicalBlock scope) {
-        debugScope.push_back((llvm::MDNode*)scope);
+    void pushDebugScope(llvm::DILexicalBlock *scope) {
+        debugScope.emplace_back(scope);
     }
     void popDebugScope() {
         debugScope.pop_back();
     }
 };
+
+inline llvm::DebugLoc makeDebugLoc(unsigned line, unsigned column, llvm::DILocalScope *scope) {
+    if (!scope)
+        return llvm::DebugLoc();
+    return llvm::DILocation::get(scope->getContext(), line, column, scope);
+}
 
 struct DebugLocationContext {
     Location loc;
@@ -192,7 +198,7 @@ struct DebugLocationContext {
             if (llvmDIBuilder != NULL && ctx->inlineDepth == 0) {
                 unsigned line, column;
                 getDebugLineCol(loc, line, column);
-                llvm::DebugLoc debugLoc = llvm::DebugLoc::get(line, column, ctx->getDebugScope());
+                llvm::DebugLoc debugLoc = makeDebugLoc(line, column, ctx->getDebugScope());
                 ctx->builder->SetCurrentDebugLocation(debugLoc);
             }
         }

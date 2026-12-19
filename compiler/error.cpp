@@ -145,11 +145,11 @@ static void computeLineCol(Location const &location, unsigned &line, unsigned &c
     }
 }
 
-llvm::DIFile getDebugLineCol(Location const &location, unsigned &line, unsigned &column) {
+llvm::DIFile *getDebugLineCol(Location const &location, unsigned &line, unsigned &column) {
     if (!location.ok()) {
         line = 0;
         column = 0;
-        return llvm::DIFile(NULL);
+        return nullptr;
     }
 
     unsigned tabColumn;

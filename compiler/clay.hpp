@@ -695,7 +695,7 @@ void getLineCol(Location const &location,
                 unsigned &column,
                 unsigned &tabColumn);
 
-llvm::DIFile getDebugLineCol(Location const &location, unsigned &line, unsigned &column);
+llvm::DIFile *getDebugLineCol(Location const &location, unsigned &line, unsigned &column);
 
 void printFileLineCol(llvm::raw_ostream &out, Location const &location);
 

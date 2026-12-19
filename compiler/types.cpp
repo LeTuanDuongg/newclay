@@ -1210,7 +1210,7 @@ static void declareLLVMType(TypePtr t) {
                 llvm::makeArrayRef(debugParamTypes));
 
             llvm::DIType pointeeType = llvmDIBuilder->createSubroutineType(
-                llvm::DIFile(NULL),
+                nullptr,
                 debugParamArray);
 
             t->debugInfo = (llvm::MDNode*)llvmDIBuilder->createPointerType(
@@ -1255,7 +1255,7 @@ static void declareLLVMType(TypePtr t) {
             llvm::DIArray debugParamArray = llvmDIBuilder->getOrCreateArray(debugParamTypes);
 
             llvm::DIType pointeeType = llvmDIBuilder->createSubroutineType(
-                llvm::DIFile(NULL),
+                nullptr,
                 debugParamArray);
 
             t->debugInfo = (llvm::MDNode*)llvmDIBuilder->createPointerType(
@@ -1355,7 +1355,7 @@ static void declareLLVMType(TypePtr t) {
             llvm::DIArray enumArray = llvmDIBuilder->getOrCreateArray(enumerators);
 
             unsigned line, column;
-            llvm::DIFile file = getDebugLineCol(en->enumeration->location, line, column);
+            llvm::DIFile *file = getDebugLineCol(en->enumeration->location, line, column);
 
             t->debugInfo = (llvm::MDNode*)llvmDIBuilder->createEnumerationType(
                 lookupModuleDebugInfo(en->enumeration->env), // scope
@@ -1437,7 +1437,7 @@ static void defineLLVMType(TypePtr t) {
                 members.push_back(llvmDIBuilder->createMemberType(
                     placeholder,
                     name.str(),
-                    llvm::DIFile(NULL), // file
+                    nullptr, // file
                     0, // lineNo
                     debugSize, // size
                     debugAlign, // align
@@ -1518,7 +1518,7 @@ static void defineLLVMType(TypePtr t) {
                 members.push_back(llvmDIBuilder->createMemberType(
                     placeholder,
                     name.str(),
-                    llvm::DIFile(NULL), // file
+                    nullptr, // file
                     0, // lineNo
                     debugSize, // size
                     debugAlign, // align
@@ -1581,7 +1581,7 @@ static void defineLLVMType(TypePtr t) {
                             if (!fieldLocation.ok())
                                 fieldLocation = x->record->location;
                             unsigned fieldLine, fieldColumn;
-                            llvm::DIFile fieldFile = getDebugLineCol(fieldLocation, fieldLine, fieldColumn);
+                            llvm::DIFile *fieldFile = getDebugLineCol(fieldLocation, fieldLine, fieldColumn);
                             members.push_back(llvmDIBuilder->createMemberType(
                                 placeholder,
                                 sout.str(),
@@ -1606,7 +1606,7 @@ static void defineLLVMType(TypePtr t) {
                         if (!fieldLocation.ok())
                             fieldLocation = x->record->location;
                         unsigned fieldLine, fieldColumn;
-                        llvm::DIFile fieldFile = getDebugLineCol(fieldLocation, fieldLine, fieldColumn);
+                        llvm::DIFile *fieldFile = getDebugLineCol(fieldLocation, fieldLine, fieldColumn);
                         members.push_back(llvmDIBuilder->createMemberType(
                             placeholder,
                             fieldNames[i]->str,
@@ -1630,7 +1630,7 @@ static void defineLLVMType(TypePtr t) {
                     if (!fieldLocation.ok())
                         fieldLocation = x->record->location;
                     unsigned fieldLine, fieldColumn;
-                    llvm::DIFile fieldFile = getDebugLineCol(fieldLocation, fieldLine, fieldColumn);
+                    llvm::DIFile *fieldFile = getDebugLineCol(fieldLocation, fieldLine, fieldColumn);
                     members.push_back(llvmDIBuilder->createMemberType(
                         placeholder,
                         fieldNames[i]->str,
@@ -1650,7 +1650,7 @@ static void defineLLVMType(TypePtr t) {
                 llvm::makeArrayRef(members));
 
             unsigned line, column;
-            llvm::DIFile file = getDebugLineCol(x->record->location, line, column);
+            llvm::DIFile *file = getDebugLineCol(x->record->location, line, column);
 
             t->debugInfo = (llvm::MDNode*)llvmDIBuilder->createStructType(
                 lookupModuleDebugInfo(x->record->env), // scope
