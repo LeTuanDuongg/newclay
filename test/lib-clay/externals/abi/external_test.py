@@ -26,5 +26,5 @@ def runExternalTest(extraFlags=[]):
                 "temp-main.o"] + linkFlags + buildFlags + extraFlags)
         check_call(["./temp.exe"])
     except CalledProcessError as ex:
-        print "!! error code", ex.returncode
+        print("!! error code", ex.returncode)
 

@@ -6,17 +6,17 @@ server = Popen([argv[1], "server"]);
 sleep(1)
 
 
-print "-- client 1: address"
+print("-- client 1: address")
 stdout.flush()
 client = Popen([argv[1], "client", "address"]);
 client.wait()
 
-print "-- client 2: garbage"
+print("-- client 2: garbage")
 stdout.flush()
 client = Popen([argv[1], "client", "garbage"]);
 client.wait()
 
-print "-- client 3: quit"
+print("-- client 3: quit")
 stdout.flush()
 client = Popen([argv[1], "client", "quit"]);
 client.wait()

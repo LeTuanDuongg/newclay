@@ -5,4 +5,4 @@ try:
     check_call([argv[1], '1+2*3'])
     check_call([argv[1], '2*3+1'])
 except CalledProcessError as ex:
-    print "!! error code", ex.returncode
+    print("!! error code", ex.returncode)
