@@ -46,6 +46,7 @@
 #include <llvm/CodeGen/ValueTypes.h>
 #include <llvm/IR/DataLayout.h>
 #include <llvm/IR/DebugInfo.h>
+#include <llvm/IR/TrackingMDRef.h>
 #include <llvm/IR/DerivedTypes.h>
 #include <llvm/IR/DIBuilder.h>
 #include <llvm/ExecutionEngine/ExecutionEngine.h>
@@ -587,7 +588,7 @@ struct Location;
 struct Source : public Object {
     string fileName;
     std::unique_ptr<llvm::MemoryBuffer> buffer;
-    llvm::TrackingVH<llvm::MDNode> debugInfo;
+    llvm::TrackingMDNodeRef debugInfo;
 
     Source(llvm::StringRef fileName);
     Source(llvm::StringRef lineOfCode, int dummy);
@@ -600,7 +601,7 @@ struct Source : public Object {
     const char *endData() const { return buffer->getBufferEnd(); }
     size_t size() const { return buffer->getBufferSize(); }
 
-    llvm::DIFile getDebugInfo() const { return llvm::DIFile(debugInfo); }
+    llvm::DIFile *getDebugInfo() const { return llvm::dyn_cast_or_null<llvm::DIFile>(debugInfo.get()); }
 };
 
 struct Location {
@@ -1878,7 +1879,7 @@ struct GVarInstance : public RefCounted {
     TypePtr type;
     ValueHolderPtr staticGlobal;
     llvm::GlobalVariable *llGlobal;
-    llvm::TrackingVH<llvm::MDNode> debugInfo;
+    llvm::TrackingMDNodeRef debugInfo;
 
     bool analyzing:1;
 
@@ -1887,7 +1888,7 @@ struct GVarInstance : public RefCounted {
 
     ~GVarInstance();
 
-    llvm::DIGlobalVariable getDebugInfo() { return llvm::DIGlobalVariable(debugInfo); }
+    llvm::DIGlobalVariable *getDebugInfo() { return llvm::dyn_cast_or_null<llvm::DIGlobalVariable>(debugInfo.get()); }
 };
 
 #define CALLING_CONV_MAP(XX) \
@@ -1917,7 +1918,7 @@ struct ExternalProcedure : public TopLevelItem {
     TypePtr ptrType;
 
     llvm::Function *llvmFunc;
-    llvm::TrackingVH<llvm::MDNode> debugInfo;
+    llvm::TrackingMDNodeRef debugInfo;
 
     CallingConv callingConv:4;
     bool hasVarArgs:1;
@@ -1951,7 +1952,7 @@ struct ExternalProcedure : public TopLevelItem {
           analyzed(false), bodyCodegenned(false)
         {}
 
-    llvm::DISubprogram getDebugInfo() { return llvm::DISubprogram(debugInfo); }
+    llvm::DISubprogram *getDebugInfo() { return llvm::dyn_cast_or_null<llvm::DISubprogram>(debugInfo.get()); }
 };
 
 struct ExternalArg : public ANode {
@@ -1968,7 +1969,7 @@ struct ExternalVariable : public TopLevelItem {
 
     TypePtr type2;
     llvm::GlobalVariable *llGlobal;
-    llvm::TrackingVH<llvm::MDNode> debugInfo;
+    llvm::TrackingMDNodeRef debugInfo;
 
     bool attributesVerified:1;
     bool attrDLLImport:1;
@@ -1990,7 +1991,7 @@ struct ExternalVariable : public TopLevelItem {
           attributesVerified(false)
           {}
 
-    llvm::DIGlobalVariable getDebugInfo() { return llvm::DIGlobalVariable(debugInfo); }
+    llvm::DIGlobalVariable *getDebugInfo() { return llvm::dyn_cast_or_null<llvm::DIGlobalVariable>(debugInfo.get()); }
 };
 
 struct EvalTopLevel : public TopLevelItem {
@@ -2197,7 +2198,7 @@ struct Module : public ANode {
     bool externalsGenerated:1;
     bool isIntrinsicsModule:1;
 
-    llvm::TrackingVH<llvm::MDNode> debugInfo;
+    llvm::TrackingMDNodeRef debugInfo;
 
     Module(llvm::StringRef moduleName)
         : ANode(MODULE), moduleName(moduleName),
@@ -2230,7 +2231,7 @@ struct Module : public ANode {
           isIntrinsicsModule(false),
           debugInfo(NULL) {}
 
-    llvm::DINameSpace getDebugInfo() { return llvm::DINameSpace(debugInfo); }
+    llvm::DINamespace *getDebugInfo() { return llvm::dyn_cast_or_null<llvm::DINamespace>(debugInfo.get()); }
 };
 
 
@@ -2346,7 +2347,7 @@ llvm::raw_ostream &operator<<(llvm::raw_ostream &os, TypeKind);
 struct Type : public Object {
     const TypeKind typeKind;
     llvm::Type *llType;
-    llvm::TrackingVH<llvm::MDNode> debugInfo;
+    llvm::TrackingMDNodeRef debugInfo;
     size_t typeSize;
     size_t typeAlignment;
 
@@ -2370,7 +2371,7 @@ struct Type : public Object {
     void operator delete(void* type) {
         ANodeAllocator->Deallocate(type);
     }
-    llvm::DIType getDebugInfo() { return llvm::DIType(debugInfo); }
+    llvm::DIType *getDebugInfo() { return llvm::dyn_cast_or_null<llvm::DIType>(debugInfo.get()); }
 };
 
 struct BoolType : public Type {

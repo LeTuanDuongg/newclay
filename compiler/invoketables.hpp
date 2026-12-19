@@ -42,7 +42,7 @@ struct InvokeEntry {
     llvm::Function *llvmFunc;
     llvm::Function *llvmCWrappers[CC_Count];
 
-    llvm::TrackingVH<llvm::MDNode> debugInfo;
+    llvm::TrackingMDNodeRef debugInfo;
 
     bool analyzed:1;
     bool analyzing:1;
@@ -70,7 +70,7 @@ struct InvokeEntry {
         return invokeEntryAllocator->Allocate();
     }
     virtual void dealloc() { ANodeAllocator->Deallocate(this); }
-    llvm::DISubprogram getDebugInfo() { return llvm::DISubprogram(debugInfo); }
+    llvm::DISubprogram *getDebugInfo() { return llvm::dyn_cast_or_null<llvm::DISubprogram>(debugInfo.get()); }
 };
 
 extern vector<OverloadPtr> patternOverloads;
