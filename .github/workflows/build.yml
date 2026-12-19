@@ -19,7 +19,7 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build clang llvm-dev python3
+          sudo apt-get install -y cmake ninja-build clang llvm-dev libclang-dev python3
       - name: Show tool versions
         run: |
           llvm-config --version
@@ -29,6 +29,5 @@ jobs:
         run: cmake -B build -G Ninja -DCMAKE_CXX_STANDARD=17
       - name: Build
         run: cmake --build build
-      # Enable the original suite once clay builds.
-      # - name: Run tests
-      #   run: cmake --build build --target test
+      - name: Run original tests
+        run: cmake --build build --target test
