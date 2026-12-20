@@ -1,12 +1,13 @@
-# Clay
-
-> Clay v0.1 is the LLVM-based release. Development of the independent Clya language is planned at [LeTuanDuongg/clya](https://github.com/LeTuanDuongg/clya).
+# NewClay
 
 [![Build and tests](https://github.com/LeTuanDuongg/clay/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/LeTuanDuongg/clay/actions/workflows/build.yml)
 
-Clay is an independent programming language for generic programming, derived
-from [jckarter/clay](https://github.com/jckarter/clay). Its C++17 compiler
-uses LLVM to generate native code.
+NewClay maintains the original [Clay programming language](https://github.com/jckarter/clay)
+for modern C++17, LLVM, CMake and Python 3 toolchains. The compiler and
+standard library retain their upstream history, attribution and BSD license.
+
+The separate Clya project targets a new language and C11 bootstrap.
+Its planned home is [LeTuanDuongg/clya](https://github.com/LeTuanDuongg/clya).
 
 ## Project status
 
@@ -15,10 +16,8 @@ preserves the working compiler and standard library on modern Linux.
 The [baseline build](https://github.com/LeTuanDuongg/clay/actions/runs/50556472354)
 passed all 424 original tests with Clang and LLVM 21.1.8 and CMake 4.5.1.
 
-**Clay v2 is in planning.** The first milestone specifies CMIR, a typed
-intermediate representation between Clay analysis and LLVM. Later milestones
-cover boundary type contracts, second-class references and explicit allocators.
-See the [Clay v2 roadmap](ROADMAP.md) for the sequence and completion criteria.
+The compatibility baseline is complete. See the [maintenance roadmap](ROADMAP.md)
+for the current scope and the status of earlier design proposals.
 
 Development happens on `main`. Use the baseline tag for a fixed comparison point.
 

@@ -1,8 +1,19 @@
-# Clay v2 roadmap
+# NewClay maintenance roadmap
 
 The [v0.1-baseline tag](https://github.com/LeTuanDuongg/clay/tree/v0.1-baseline)
 passed [424 original tests](https://github.com/LeTuanDuongg/clay/actions/runs/50556472354).
-All milestones below are planned. **M1 is next and covers design only.**
+Current work maintains compatibility with modern toolchains and preserves
+the original Clay language behavior, standard library and attribution.
+
+- Fix reproducible compiler, runtime and toolchain regressions.
+- Verify changes against the original test suite on GitHub Actions.
+- Record supported compiler and LLVM versions from passing CI runs.
+
+## Archived design proposals
+
+The following milestones were drafted for an earlier language-development
+direction. They are retained for reference and require explicit approval
+before implementation. Clya development proceeds in its separate repository.
 
 ## M1 · Specify CMIR
 

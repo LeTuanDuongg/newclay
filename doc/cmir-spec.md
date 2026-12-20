@@ -1,6 +1,7 @@
-# Clay v2 CMIR specification
+# Archived CMIR design proposal
 
-M1 review draft for the [Clay v2 roadmap](../ROADMAP.md).
+Archived M1 review draft linked from the [NewClay roadmap](../ROADMAP.md).
+This proposal requires explicit scope approval before implementation.
 The examples specify intended behavior. Their CMIR dumps are illustrative.
 
 ## Where CMIR fits
