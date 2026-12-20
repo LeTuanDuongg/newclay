@@ -1,4 +1,4 @@
-name: Clay mới
+name: NewClay build and tests
 
 on:
   push:
