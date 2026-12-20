@@ -16,9 +16,6 @@ preserves the working compiler and standard library on modern Linux.
 The [baseline build](https://github.com/LeTuanDuongg/clay/actions/runs/50556472354)
 passed all 424 original tests with Clang and LLVM 21.1.8 and CMake 4.5.1.
 
-The compatibility baseline is complete. See the [maintenance roadmap](ROADMAP.md)
-for the current scope and the status of earlier design proposals.
-
 Development happens on `main`. Use the baseline tag for a fixed comparison point.
 
 ## Build and test
@@ -42,5 +39,4 @@ The compiler is built at `build/compiler/clay`. Start with
 ## References
 
 - [Language reference](doc/language-reference.md) and [primitives](doc/primitives-reference.md) describe the inherited language.
-- [Development guidelines](AGENTS.md) cover the current project phase.
 - [License](LICENSE.txt)
