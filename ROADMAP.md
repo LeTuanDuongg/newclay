@@ -6,6 +6,8 @@ All milestones below are planned. **M1 is next and covers design only.**
 
 ## M1 · Specify CMIR
 
+The [CMIR specification draft](doc/cmir-spec.md) is ready for review.
+
 CMIR (Clay Mid-level Intermediate Representation) will describe a typed
 function specialization after overload resolution and before LLVM IR generation.
 
