@@ -1,5 +1,7 @@
 # Clay
 
+> Clay v0.1 is the LLVM-based release. Development of the independent Clya language is planned at [LeTuanDuongg/clya](https://github.com/LeTuanDuongg/clya).
+
 [![Build and tests](https://github.com/LeTuanDuongg/clay/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/LeTuanDuongg/clay/actions/workflows/build.yml)
 
 Clay is an independent programming language for generic programming, derived
